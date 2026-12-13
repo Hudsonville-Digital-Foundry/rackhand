@@ -1,0 +1,285 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * A button, checkbox, or note that sits in a row of <Field>s and has no label of its own drops by
+ * one Field label's height, so it lines up with the inputs. Rows of fields align to the top
+ * (items-start), so a hint or error under one field never pushes its neighbours out of line.
+ * Prefix it with the breakpoint where the row stops stacking: md:field-offset.
+ */
+@utility field-offset {
+    margin-top: calc(var(--text-sm) * var(--text-sm--line-height) + var(--spacing) * 1.5);
+}
+
+/*
+ * shadcn/ui theme tokens for Rackhand's own look: cool slate with a steel blue accent, green for a
+ * service that's up and red only for one that's down. A theme (Settings > Theme, or the file in
+ * RACKHAND_THEME_CSS) loads after this and overrides any of these.
+ */
+:root {
+    --radius: 0.625rem;
+    --theme-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --theme-font-heading: var(--theme-font-sans);
+    --theme-font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+
+    --background: #f8fafc;
+    --foreground: #0f172a;
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f5f9;
+    --secondary-foreground: #1e293b;
+    --muted: #f1f5f9;
+    --muted-foreground: #475569;
+    --accent: #f1f5f9;
+    --accent-foreground: #1e293b;
+    --destructive: #b91c1c;
+    --destructive-foreground: #ffffff;
+    --success: #15803d;
+    --success-foreground: #ffffff;
+    --warning: #b45309;
+    --warning-foreground: #ffffff;
+    --info: #0369a1;
+    --info-foreground: #ffffff;
+    --border: #e2e8f0;
+    --input: #cbd5e1;
+    --ring: #2563eb;
+    /* The rack drawing: rails, empty units, and the face of a device. */
+    --rack: #334155;
+    --rack-foreground: #e2e8f0;
+    --rack-slot: #1e293b;
+    --device: #e2e8f0;
+    --device-foreground: #0f172a;
+    --sidebar: #0f172a;
+    --sidebar-foreground: #e2e8f0;
+    --sidebar-primary: #2563eb;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #1e293b;
+    --sidebar-accent-foreground: #e2e8f0;
+    --sidebar-border: #1e293b;
+    --sidebar-ring: #2563eb;
+}
+
+.dark {
+    --background: #020617;
+    --foreground: #f1f5f9;
+    --card: #0f172a;
+    --card-foreground: #f1f5f9;
+    --popover: #0f172a;
+    --popover-foreground: #f1f5f9;
+    --primary: #60a5fa;
+    --primary-foreground: #0f172a;
+    --secondary: #1e293b;
+    --secondary-foreground: #f1f5f9;
+    --muted: #1e293b;
+    --muted-foreground: #94a3b8;
+    --accent: #1e293b;
+    --accent-foreground: #f1f5f9;
+    --destructive: #f87171;
+    --destructive-foreground: #0f172a;
+    --success: #4ade80;
+    --success-foreground: #0f172a;
+    --warning: #fbbf24;
+    --warning-foreground: #0f172a;
+    --info: #38bdf8;
+    --info-foreground: #0f172a;
+    --border: #1e293b;
+    --input: #334155;
+    --ring: #60a5fa;
+    --rack: #1e293b;
+    --rack-foreground: #cbd5e1;
+    --rack-slot: #020617;
+    --device: #334155;
+    --device-foreground: #f1f5f9;
+    --sidebar: #0f172a;
+    --sidebar-foreground: #f1f5f9;
+    --sidebar-primary: #60a5fa;
+    --sidebar-primary-foreground: #0f172a;
+    --sidebar-accent: #1e293b;
+    --sidebar-accent-foreground: #f1f5f9;
+    --sidebar-border: #1e293b;
+    --sidebar-ring: #60a5fa;
+}
+
+@theme inline {
+    --font-sans: var(--theme-font-sans);
+    --font-heading: var(--theme-font-heading);
+    --font-mono: var(--theme-font-mono);
+    --color-rack: var(--rack);
+    --color-rack-foreground: var(--rack-foreground);
+    --color-rack-slot: var(--rack-slot);
+    --color-device: var(--device);
+    --color-device-foreground: var(--device-foreground);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    html {
+        color-scheme: light;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    body {
+        @apply bg-background font-sans text-foreground;
+    }
+
+    h1,
+    h2,
+    h3 {
+        font-family: var(--theme-font-heading);
+    }
+}
+
+/*
+ * Motion. Short and quiet: things fade and settle into place rather than fly in. Everyone who asks
+ * their device for reduced motion gets none of it.
+ */
+@theme {
+    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --animate-fade-in: fade-in 160ms var(--ease-out-soft) both;
+    --animate-pop-in: pop-in 180ms var(--ease-out-soft) both;
+    --animate-slide-up: slide-up 220ms var(--ease-out-soft) both;
+    --animate-slide-in-left: slide-in-left 220ms var(--ease-out-soft) both;
+    --animate-page-in: page-in 200ms var(--ease-out-soft) backwards;
+    --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+    --animate-flash: flash 1.2s var(--ease-out-soft) both;
+    --animate-live: flash 2.5s var(--ease-out-soft) both;
+    --animate-high-five: high-five 420ms var(--ease-out-soft) both;
+    --animate-wave: wave 900ms ease-in-out 200ms 2;
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+    }
+    @keyframes pop-in {
+        from {
+            opacity: 0;
+            transform: translateY(4px) scale(0.98);
+        }
+    }
+    @keyframes slide-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+    }
+    @keyframes slide-in-left {
+        from {
+            transform: translateX(-100%);
+        }
+    }
+    @keyframes page-in {
+        from {
+            opacity: 0;
+            transform: translateY(3px);
+        }
+    }
+    @keyframes shimmer {
+        50% {
+            opacity: 0.5;
+        }
+    }
+    @keyframes high-five {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+    }
+    @keyframes wave {
+        25% {
+            transform: rotate(-14deg);
+        }
+        75% {
+            transform: rotate(14deg);
+        }
+    }
+    @keyframes flash {
+        from {
+            background-color: color-mix(in oklab, var(--primary) 18%, transparent);
+        }
+    }
+}
+
+@layer base {
+    /* Buttons and links that look like them sink a touch when pressed. */
+    [data-slot='button'] {
+        transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+        transition-duration: 150ms;
+        transition-timing-function: var(--ease-out-soft);
+    }
+
+    [data-slot='button']:not(:disabled):active {
+        transform: scale(0.97);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    [data-slot='button']:not(:disabled):active {
+        transform: none;
+    }
+}
