@@ -11,7 +11,7 @@ Self-hosted with Docker, SQLite by default. Open source under the AGPL-3.0.
 - **Home.** Every service as a tile, grouped, with search (press `/`) and up or down from the status checks. Paste your Homepage `services.yaml` to bring your links over.
 - **Rack planner.** Enter a rack's height in units and its width (19-inch or 10-inch), then click a unit to add a device or drag one to move it. Front, rear and full-depth devices, power per rack, which services run on which device, and cables port to port. Mark racks, devices and cables as planned to lay out what you haven't bought yet.
 - **Sites.** Keep the main rack and a mini rack somewhere else apart.
-- **Modules.** Turn integrations on and off. Their keys are stored encrypted and never shown again. Status checks ship now; Proxmox, alerts, TrueNAS, UniFi, Kubernetes with Flux, and Talos are next ([roadmap](docs/roadmap.md)).
+- **Modules.** Turn integrations on and off. Their keys are stored encrypted and never shown again. Status checks, Proxmox and Alertmanager alerts ship now; TrueNAS, UniFi, Kubernetes with Flux, and Talos are next ([roadmap](docs/roadmap.md)).
 - **Works with Claude.** Every action is an MCP tool, so you can ask Claude where a new server fits or have it lay out the mini rack. Changes show in the audit log.
 - **Yours to style.** Single sign-on with Pocket ID or any OpenID Connect provider, live updates on every open page, and themes that restyle everything from one CSS file.
 

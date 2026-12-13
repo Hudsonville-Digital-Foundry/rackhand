@@ -9,7 +9,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { ago } from '@/lib/format';
 import { grouped } from '@/lib/services';
 import { cn } from '@/lib/utils';
-import type { Device, Service } from '@/types';
+import type { Device, Notice, Service } from '@/types';
 
 interface Summary {
     services: number;
@@ -26,11 +26,13 @@ export default function Home({
     devices,
     summary,
     checks_enabled,
+    notices = [],
 }: {
     services: Service[];
     devices: Device[];
     summary: Summary;
     checks_enabled: boolean;
+    notices?: Notice[];
 }) {
     const [query, setQuery] = useState('');
     const [checking, setChecking] = useState(false);
@@ -104,6 +106,8 @@ export default function Home({
                 </div>
             )}
 
+            {notices.length > 0 && <Notices notices={notices} />}
+
             {services.length === 0 ? (
                 <div className="rounded-lg border border-dashed px-6 py-12 text-center">
                     <p className="font-medium">No services yet</p>
@@ -172,6 +176,50 @@ export default function Home({
                 </p>
             )}
         </AppLayout>
+    );
+}
+
+const noticeStyles: Record<Notice['level'], string> = {
+    critical: 'border-destructive/30 bg-destructive/10 text-destructive',
+    warning: 'border-warning/30 bg-warning/10 text-warning',
+    info: 'border-info/30 bg-info/10 text-info',
+};
+
+/** What the modules want you to know: an offline node, a firing alert. */
+function Notices({ notices }: { notices: Notice[] }) {
+    const shown = notices.slice(0, 6);
+
+    return (
+        <ul className="mb-6 space-y-2" aria-label="Needs attention">
+            {shown.map((notice, i) => {
+                const body = (
+                    <>
+                        <span className="font-medium">{notice.title}</span>
+                        {notice.detail && <span className="text-muted-foreground"> {notice.detail}</span>}
+                    </>
+                );
+
+                return (
+                    <li
+                        key={`${notice.module}-${i}`}
+                        data-slot="notice"
+                        data-level={notice.level}
+                        className={cn('rounded-lg border px-4 py-2.5 text-sm', noticeStyles[notice.level])}
+                    >
+                        {notice.href ? (
+                            <Link href={notice.href} className="block hover:underline">
+                                {body}
+                            </Link>
+                        ) : (
+                            body
+                        )}
+                    </li>
+                );
+            })}
+            {notices.length > shown.length && (
+                <li className="px-1 text-xs text-muted-foreground">And {notices.length - shown.length} more.</li>
+            )}
+        </ul>
     );
 }
 

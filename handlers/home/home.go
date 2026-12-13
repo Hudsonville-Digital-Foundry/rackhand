@@ -57,5 +57,6 @@ func Show(r *web.Request) *web.Response {
 		"devices":        devices,
 		"summary":        summary,
 		"checks_enabled": core.Enabled(r, checks.ID),
+		"notices":        core.Notices(r),
 	}))
 }

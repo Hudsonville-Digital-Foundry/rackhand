@@ -36,6 +36,8 @@ var toolsFor = map[string][]string{
 	"POST /service-checks":       {"checks_run"},
 	"PUT /modules/{module}":      {"modules_update"},
 	"PUT /settings/theme":        {"theme_update"},
+	"POST /proxmox/power":        {"proxmox_power"},
+	"POST /alerts/silences":      {"alerts_silence"},
 }
 
 var withoutTools = map[string]string{
