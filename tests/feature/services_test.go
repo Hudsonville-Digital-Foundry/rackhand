@@ -3,6 +3,8 @@ package feature_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"go.laravel.com/db"
@@ -40,6 +42,22 @@ func TestServicesComeOverFromHomepage(t *testing.T) {
 	c.ActingAs(user).From("/services").PostJSON("/service-imports", map[string]any{"yaml": "{not: [yaml"}).AssertInvalid("yaml")
 	tests.Page(c.ActingAs(user).Get("/"), "Home")
 	tests.Page(c.ActingAs(user).Get("/services"), "Services/Index")
+}
+
+func TestServicesImportFromTheCommandLine(t *testing.T) {
+	c := tests.New(t)
+	tests.Lab(t, c)
+	file := filepath.Join(t.TempDir(), "services.yaml")
+	if err := os.WriteFile(file, []byte(homepageServices), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c.CommandArgs([]string{"services:import", file}).AssertSuccessful().AssertOutputContains("Added Plex").AssertErrorOutputContains("Added 3 services")
+	c.AssertDatabaseHas("services", db.Values{"name": "Proxmox", "group_name": "Infrastructure"})
+	c.AssertDatabaseHas("audit_events", db.Values{"action": "service.created", "via": "console"})
+
+	c.CommandArgs([]string{"services:import", file}).AssertSuccessful().AssertErrorOutputContains("Added 0 services, skipped 3")
+	c.AssertDatabaseCount("services", 3)
 }
 
 func TestStatusChecksMarkServicesUpOrDown(t *testing.T) {
