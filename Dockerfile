@@ -24,7 +24,14 @@ COPY --from=server /usr/local/bin/rackhand /usr/local/bin/rackhand
 COPY --from=assets /app/public ./public
 COPY .env.example ./.env.example
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
-RUN mkdir -p storage/app storage/logs && chmod +x /usr/local/bin/entrypoint
+# Runs as an unprivileged user that owns only the storage volume and .env.
+RUN groupadd --system --gid 10001 rackhand \
+    && useradd --system --uid 10001 --gid rackhand --home-dir /app --no-create-home rackhand \
+    && mkdir -p storage/app storage/logs \
+    && cp .env.example .env \
+    && chown -R rackhand:rackhand storage .env \
+    && chmod +x /usr/local/bin/entrypoint
+USER 10001:10001
 
 # SQLite in the storage volume unless DATABASE_URL says otherwise.
 ENV APP_NAME="Rackhand" \

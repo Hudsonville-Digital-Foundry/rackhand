@@ -12,6 +12,8 @@ Open http://localhost:8000. The first visit makes the first login and the first 
 
 The image is `ghcr.io/hudsonville-digital-foundry/rackhand:main`, rebuilt on every push to `main`. The container keeps its database and app key in `/app/storage`, so keep that volume.
 
+The container runs as an unprivileged user, ID 10001 in group 10001. A volume made by an older image is owned by root, so give it to that user once: `docker compose run --rm --user root --entrypoint chown app -R 10001:10001 /app/storage`. In Kubernetes, set `runAsNonRoot: true` and `fsGroup: 10001` in the pod's security context so the volume is writable.
+
 ## Settings
 
 | Variable | Default | What it does |
