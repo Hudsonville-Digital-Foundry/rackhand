@@ -11,6 +11,8 @@ Both load after the built-in styles, on every page including sign-in, so a theme
 
 The pages use shadcn/ui tokens: `--background`, `--foreground`, `--card`, `--primary`, `--primary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--border`, `--input`, `--ring`, `--success`, `--warning`, `--destructive`, `--info`, and `--radius`. Fonts are `--theme-font-sans`, `--theme-font-heading` and `--theme-font-mono`. The rack drawing has its own: `--rack` and `--rack-foreground` for the frame and rails, `--rack-slot` for empty units, and `--device` and `--device-foreground` for the face of a device.
 
+For styling beyond tokens, these elements carry a `data-slot`: `card` (every panel), `service-tile` (a tile on Home, with `data-status` of `up`, `down` or `unknown`), `rack` (a drawn rack) and `device` (a device in it, with `data-kind`, and `data-planned` when it's planned). Headings are plain `h1`, `h2` and `h3`.
+
 Set light values on `:root` and dark values on `.dark`:
 
 ```css
