@@ -1,0 +1,36 @@
+# Themes
+
+Rackhand's own look is cool slate with a steel blue accent. A theme changes it without a rebuild, in two ways that stack:
+
+1. **A theme file** set with `RACKHAND_THEME_CSS`, such as one mounted from a Kubernetes ConfigMap. Fonts and images it needs go in the folder named by `RACKHAND_THEME_ASSETS`, and the CSS refers to them as `/theme/assets/<file>`.
+2. **Custom CSS** saved under **Settings > Theme**, which loads after the file.
+
+Both load after the built-in styles, on every page including sign-in, so a theme can change any token. **Settings > Theme** also sets the title shown in the sidebar and browser tab.
+
+## Tokens
+
+The pages use shadcn/ui tokens: `--background`, `--foreground`, `--card`, `--primary`, `--primary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--border`, `--input`, `--ring`, `--success`, `--warning`, `--destructive`, `--info`, and `--radius`. Fonts are `--theme-font-sans`, `--theme-font-heading` and `--theme-font-mono`. The rack drawing has its own: `--rack` and `--rack-foreground` for the frame and rails, `--rack-slot` for empty units, and `--device` and `--device-foreground` for the face of a device.
+
+Set light values on `:root` and dark values on `.dark`:
+
+```css
+@font-face {
+    font-family: 'Lab Sans';
+    src: url('/theme/assets/lab-sans.woff2') format('woff2');
+}
+
+:root {
+    --theme-font-heading: 'Lab Sans', sans-serif;
+    --primary: #ee1515;
+    --primary-foreground: #ffffff;
+}
+
+.dark {
+    --background: #1b1d2a;
+    --card: #252a3b;
+    --primary: #ffcb05;
+    --primary-foreground: #1b1d2a;
+}
+```
+
+Keep artwork you don't own the rights to out of a public repository; mount it from a private one instead.

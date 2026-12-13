@@ -1,0 +1,28 @@
+# Modules
+
+A module connects Rackhand to one thing in the lab, such as Proxmox, TrueNAS or UniFi. Each one can be turned on or off under **Modules**, and while it's off its pages, tools and background work are gone. Rackhand ships with:
+
+| Module | What it does |
+| --- | --- |
+| Status checks | Asks every service's address whether it answers, on an interval, and shows up or down on Home. |
+
+Proxmox, TrueNAS, UniFi, Kubernetes with Flux, Talos and backups are next; see the [roadmap](roadmap.md).
+
+## Writing a module
+
+A module is a Go package under `modules/<id>/` that implements `core.Module`:
+
+- `Manifest()` gives its ID, name, one-line description and icon.
+- `Fields()` lists its connection settings. A field marked `Secret` is stored encrypted with the app key and never sent back to the browser or an AI client; leaving it blank on save keeps what's stored.
+- `Test(ctx, settings)` checks the settings work before the module turns on, such as by calling the API once. Return a `*actions.Problem` naming a field to show the error under it.
+- `Tools()` returns its AI tools, named `<module id>_<verb>`. They're offered only while the module is on.
+- `Navigation()` adds its pages to the sidebar.
+- `Register(app)` adds routes, background ticks and services, as any Laravel for Go package does. Wrap routes in `core.RequireEnabled(ID)` and check `core.Enabled(ctx, ID)` in ticks.
+
+Add the module to `bootstrap/modules.go`. Anything a person can do on a module's pages needs a tool too; `tests/feature/tool_coverage_test.go` fails when a route that changes something has none.
+
+A module reads its saved settings with `core.SettingsOf(ctx, ID)`. It never writes the lab's own tables directly: it calls `actions` like the pages and tools do, so every change is checked, audited and announced to open pages the same way.
+
+## Changes Rackhand makes
+
+Modules take runtime actions only, such as starting a VM, running a scrub or restarting a pod. Rackhand never edits configuration that lives in Git (OpenTofu, Ansible, Flux manifests). That will come through pull requests; see the [roadmap](roadmap.md).
