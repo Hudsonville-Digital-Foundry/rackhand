@@ -12,15 +12,16 @@ Rackhand replaces a links dashboard and the handful of web UIs a homelab gets ch
 - **Alerts**: firing Alertmanager alerts on Home and their own page, with silences.
 - **TrueNAS**: pools, scrubs, snapshot tasks, replication and alerts, through its JSON-RPC API, with scrub and replicate now.
 - **UniFi**: devices, clients and ports, restart and PoE power-cycle, and each cable checked against the switch port UniFi sees.
+- **Kubernetes and Flux**: nodes with their Talos and Kubernetes versions, workloads with their ready pods, and Flux Kustomizations and HelmReleases, with restart and reconcile.
+- **Backups**: each backup CronJob with its last success, failures and overdue jobs, with run now.
 - Every action as an AI tool over MCP, an audit log, live updates on every open page, single sign-on, and themes.
 
 ## Next
 
 Each of these is a module, so a lab that doesn't run it never sees it.
 
-- **Kubernetes and Flux**: nodes, workloads and Flux reconciliation state, with reconcile and restart.
-- **Talos**: node health and versions.
-- **Backups**: the last run of each backup job, and how old it is.
+- **Talos**: more than the versions Kubernetes reports: etcd members, Talos services, and upgrade progress, through the Talos API with a talosconfig.
+- **Flux rollouts after a merge**: follow a pull request's revision until every Kustomization has applied it (see below).
 
 ## Later: changes through Git
 
