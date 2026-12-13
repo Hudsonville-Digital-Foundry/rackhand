@@ -7,6 +7,8 @@ import (
 	"rackhand/modules/alerts"
 	"rackhand/modules/checks"
 	"rackhand/modules/proxmox"
+	"rackhand/modules/truenas"
+	"rackhand/modules/unifi"
 )
 
 // modules are the modules this build of Rackhand ships with, in the order the Modules page lists
@@ -15,6 +17,8 @@ func modules() []laravel.Package {
 	return core.Install(
 		checks.New(),
 		proxmox.New(),
+		truenas.New(),
+		unifi.New(),
 		alerts.New(),
 	)
 }

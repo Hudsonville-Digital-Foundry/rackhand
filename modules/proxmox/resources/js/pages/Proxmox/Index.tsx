@@ -2,8 +2,10 @@ import { Link } from '@inertiajs/react';
 import { Box, Monitor, Play, Power, RotateCcw, Square } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
+import Meter from '@/components/lab/Meter';
 import { Badge, Button, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { bytes, uptime } from '@/lib/format';
 import { useSend } from '@/lib/send';
 import { cn } from '@/lib/utils';
 import type { Device } from '@/types';
@@ -50,52 +52,6 @@ const actionLabels: Record<Action, { label: string; icon: ReactNode; confirm?: s
         confirm: 'Stop {name} right away, like pulling the plug?',
     },
 };
-
-function bytes(n: number): string {
-    if (n <= 0) return '0 GB';
-    const gb = n / 1024 ** 3;
-
-    return gb >= 100 ? `${Math.round(gb)} GB` : `${gb.toFixed(1)} GB`;
-}
-
-function uptime(seconds: number): string {
-    if (seconds <= 0) return '';
-    const days = Math.floor(seconds / 86400);
-    if (days > 0) return `${days} d`;
-    const hours = Math.floor(seconds / 3600);
-    if (hours > 0) return `${hours} h`;
-
-    return `${Math.max(1, Math.floor(seconds / 60))} min`;
-}
-
-function Meter({ label, value, detail }: { label: string; value: number; detail: string }) {
-    const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
-
-    return (
-        <div>
-            <div className="flex justify-between text-xs text-muted-foreground">
-                <span>{label}</span>
-                <span>{detail}</span>
-            </div>
-            <div
-                className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
-                role="meter"
-                aria-label={label}
-                aria-valuenow={percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-            >
-                <div
-                    className={cn(
-                        'h-full rounded-full',
-                        percent >= 90 ? 'bg-destructive' : percent >= 75 ? 'bg-warning' : 'bg-primary',
-                    )}
-                    style={{ width: `${percent}%` }}
-                />
-            </div>
-        </div>
-    );
-}
 
 export default function Index({
     cluster,

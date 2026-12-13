@@ -10,14 +10,14 @@ Rackhand replaces a links dashboard and the handful of web UIs a homelab gets ch
 - Modules that turn on and off, with secrets stored encrypted.
 - **Proxmox**: nodes, VMs and containers with their state and load, and start, shut down, reboot and stop. Nodes link to their device in the rack plan.
 - **Alerts**: firing Alertmanager alerts on Home and their own page, with silences.
+- **TrueNAS**: pools, scrubs, snapshot tasks, replication and alerts, through its JSON-RPC API, with scrub and replicate now.
+- **UniFi**: devices, clients and ports, restart and PoE power-cycle, and each cable checked against the switch port UniFi sees.
 - Every action as an AI tool over MCP, an audit log, live updates on every open page, single sign-on, and themes.
 
 ## Next
 
 Each of these is a module, so a lab that doesn't run it never sees it.
 
-- **TrueNAS**: pools, scrubs, snapshots and replication, through its JSON-RPC API.
-- **UniFi**: devices, clients and ports, and a cable's switch port checked against what UniFi sees.
 - **Kubernetes and Flux**: nodes, workloads and Flux reconciliation state, with reconcile and restart.
 - **Talos**: node health and versions.
 - **Backups**: the last run of each backup job, and how old it is.

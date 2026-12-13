@@ -53,3 +53,23 @@ export function unitRange(position: number | null, height: number): string {
 
     return height <= 1 ? `U${position}` : `U${position} to U${position + height - 1}`;
 }
+
+/** A size in bytes as GB or TB: 71.0 GB, 128 GB, 3.6 TB. */
+export function bytes(n: number): string {
+    if (n <= 0) return '0 GB';
+    const gb = n / 1024 ** 3;
+    if (gb >= 1024) return `${(gb / 1024).toFixed(1)} TB`;
+
+    return gb >= 100 ? `${Math.round(gb)} GB` : `${gb.toFixed(1)} GB`;
+}
+
+/** How long something has been up, as 41 d, 3 h or 5 min. */
+export function uptime(seconds: number): string {
+    if (seconds <= 0) return '';
+    const days = Math.floor(seconds / 86400);
+    if (days > 0) return `${days} d`;
+    const hours = Math.floor(seconds / 3600);
+    if (hours > 0) return `${hours} h`;
+
+    return `${Math.max(1, Math.floor(seconds / 60))} min`;
+}

@@ -6,9 +6,11 @@ A module connects Rackhand to one thing in the lab, such as Proxmox, TrueNAS or 
 | --- | --- |
 | Status checks | Asks every service's address whether it answers, on an interval, and shows up or down on Home. |
 | Proxmox | The cluster's nodes with their CPU and memory, every VM and container with its state, and start, shut down, reboot and stop. A node links to the device of the same name in the rack plan. An offline node shows on Home. |
+| TrueNAS | Pools with their health, space and last scrub, periodic snapshot and replication tasks with their last run, and TrueNAS's own alerts, with scrub now and replicate now. An unhealthy pool or a failed task shows on Home. |
+| UniFi | Every UniFi device with its state, load, ports and clients, and each cable in the rack plan checked against the switch port it plugs into. Restart a device or power-cycle a PoE port. An offline device or a cable with no link shows on Home. |
 | Alerts | What's firing in Alertmanager, critical first, on its own page and on Home, with silences for an hour, 4 hours, a day or a week. |
 
-TrueNAS, UniFi, Kubernetes with Flux, Talos and backups are next; see the [roadmap](roadmap.md).
+Kubernetes with Flux, Talos and backups are next; see the [roadmap](roadmap.md).
 
 ## Setting up Proxmox
 
@@ -18,6 +20,16 @@ Rackhand talks to Proxmox with an API token. Make a user for it, such as `rackha
 - **PVEAuditor** plus **PVEVMUser** to start, shut down, reboot and stop guests too.
 
 Under **Modules**, enter any node's address (such as `https://pve1.lab.example:8006`), the token ID (`rackhand@pve!rackhand`) and its secret. Turn on **Accept a self-signed certificate** if Proxmox still serves the certificate it made for itself.
+
+## Setting up TrueNAS
+
+TrueNAS 25.04 and newer answer only over JSON-RPC, which Rackhand uses. Make a user for Rackhand, give it the Read-only Administrator role to look, or Full Admin to start scrubs and replication too, and make an API key for it under the user menu, **API Keys**. Under **Modules**, enter the address you open TrueNAS at, the user's name and the key. A device in the rack plan named like the NAS's host name (`nas` for `nas.lab.example`) links to it.
+
+## Setting up UniFi
+
+Rackhand uses the official Integration API in UniFi Network 9.0 and newer. In UniFi Network, open **Settings**, **Control Plane**, **Integrations** and make an API key. Under **Modules**, enter the console's address (such as `https://10.0.0.1`) and the key, and a site name if you don't want the default site.
+
+A UniFi device links to the rack plan by having the same name or the same address. Then each cable whose end at that switch names a port, such as `8` or `Port 8`, is checked against what UniFi sees on that port: linked (with its speed), no link, or no such port. Planned cables are left out.
 
 ## Setting up Alerts
 

@@ -23,8 +23,9 @@ func Index(r *web.Request) *web.Response {
 }
 
 type Form struct {
-	Enabled  bool              `json:"enabled"`
-	Settings map[string]string `json:"settings"`
+	Enabled bool `json:"enabled"`
+	// Settings holds *string because a field left blank arrives as null.
+	Settings map[string]*string `json:"settings"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -40,7 +41,15 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := core.Configure(r, module, form.Enabled, form.Settings); err != nil {
+	settings := map[string]string{}
+	for key, value := range form.Settings {
+		if value != nil {
+			settings[key] = *value
+		} else {
+			settings[key] = ""
+		}
+	}
+	if err := core.Configure(r, module, form.Enabled, settings); err != nil {
 		return problems.Response(err)
 	}
 

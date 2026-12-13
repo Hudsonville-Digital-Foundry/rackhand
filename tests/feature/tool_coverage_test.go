@@ -38,6 +38,10 @@ var toolsFor = map[string][]string{
 	"PUT /settings/theme":        {"theme_update"},
 	"POST /proxmox/power":        {"proxmox_power"},
 	"POST /alerts/silences":      {"alerts_silence"},
+	"POST /truenas/scrubs":       {"truenas_scrub"},
+	"POST /truenas/replications": {"truenas_replicate"},
+	"POST /unifi/restarts":       {"unifi_restart"},
+	"POST /unifi/power-cycles":   {"unifi_power_cycle"},
 }
 
 var withoutTools = map[string]string{
