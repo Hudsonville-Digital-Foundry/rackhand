@@ -6,10 +6,13 @@ import { live } from './lib/live';
 
 type PageModule = { default: ComponentType };
 
-const pages = import.meta.glob<PageModule>('./pages/**/*.tsx');
+// A module keeps its own pages in modules/<id>/resources/js/pages, beside its Go code.
+const pages = import.meta.glob<PageModule>(['./pages/**/*.tsx', '../../modules/*/resources/js/pages/**/*.tsx']);
 
 function resolve(name: string) {
-    const page = pages[`./pages/${name}.tsx`];
+    const page =
+        pages[`./pages/${name}.tsx`] ??
+        Object.entries(pages).find(([path]) => path.endsWith(`/resources/js/pages/${name}.tsx`))?.[1];
 
     if (!page) {
         throw new Error(`Page not found: ${name}`);

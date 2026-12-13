@@ -20,6 +20,8 @@ claude.ai and the Claude apps reach MCP servers from Anthropic's servers, so the
 | `cables_list`, `cables_create`, `cables_update`, `cables_delete` | Cables from port to port. |
 | `services_list`, `services_create`, `services_update`, `services_delete`, `services_import` | What the lab runs, the device each runs on, and a Homepage `services.yaml` import. |
 | `checks_run` | Checks every service now (with the Status checks module on). |
+| `proxmox_status`, `proxmox_power` | Proxmox nodes and guests with their state and load, and start, shut down, reboot or stop a guest (with the Proxmox module on). |
+| `alerts_list`, `alerts_silence` | What's firing in Alertmanager, and silencing one alert for a while (with the Alerts module on). |
 | `modules_list`, `modules_update` | Turn modules on or off and save their settings. Secrets are never read back. |
 | `theme_get`, `theme_update`, `audit_list` | The title and custom CSS, and who changed what. |
 

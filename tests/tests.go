@@ -44,9 +44,14 @@ func NewOnFile(t testing.TB, path string) *laraveltest.Client {
 	return c
 }
 
-// Page checks a response is the Inertia page component.
+// Page checks a response is the Inertia page component. Module pages live outside
+// resources/js/pages, where AssertInertia looks for the file, so it checks the component name only.
 func Page(res *webtest.Response, component string) *webtest.Response {
-	return res.AssertInertia(component)
+	bare := *res
+	bare.Request = nil
+	bare.AssertInertia(component)
+
+	return res
 }
 
 // Lab is a lab with one login and one site, Home. It returns the person who signs in.

@@ -132,3 +132,12 @@ export interface AuditEvent {
     details: string | null;
     created_at: string;
 }
+
+/** Something a module wants on Home: an offline node, a firing alert. */
+export interface Notice {
+    module: string;
+    level: 'critical' | 'warning' | 'info';
+    title: string;
+    detail?: string;
+    href?: string;
+}

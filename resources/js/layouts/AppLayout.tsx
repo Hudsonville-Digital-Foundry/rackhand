@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    Bell,
     Blocks,
     Cable,
     History,
@@ -39,7 +40,13 @@ const admin: Item[] = [
 ];
 
 /** Icons a module can name for its navigation. */
-const moduleIcons: Record<string, LucideIcon> = { activity: Activity, server: Server, cable: Cable, blocks: Blocks };
+const moduleIcons: Record<string, LucideIcon> = {
+    activity: Activity,
+    bell: Bell,
+    server: Server,
+    cable: Cable,
+    blocks: Blocks,
+};
 
 export default function AppLayout({
     title,

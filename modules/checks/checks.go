@@ -5,15 +5,10 @@ package checks
 
 import (
 	"context"
-	"crypto/tls"
-	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
-	"net/netip"
 	"strconv"
 	"sync"
-	"syscall"
 	"time"
 
 	laravel "go.laravel.com"
@@ -21,6 +16,7 @@ import (
 
 	"rackhand/actions"
 	"rackhand/core"
+	"rackhand/labnet"
 	"rackhand/models"
 	"rackhand/tools"
 )
@@ -192,33 +188,5 @@ func check(ctx context.Context, client *http.Client, service models.Service) res
 }
 
 func clientFor(o options) *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	transport.DialContext = (&net.Dialer{Timeout: o.timeout, Control: refuseMetadata}).DialContext
-	if o.skipTLSVerify {
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // the owner turned this on for self-signed lab services
-	}
-
-	return &http.Client{
-		Timeout:   o.timeout,
-		Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-}
-
-// refuseMetadata keeps checks off link-local addresses, where cloud metadata services answer.
-// Private lab addresses are what checks are for, so those are fine.
-func refuseMetadata(_, address string, _ syscall.RawConn) error {
-	addrPort, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return err
-	}
-	ip := addrPort.Addr().Unmap()
-	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
-		return fmt.Errorf("checks: %s isn't a service address", ip)
-	}
-
-	return nil
+	return labnet.Client(o.timeout, o.skipTLSVerify)
 }

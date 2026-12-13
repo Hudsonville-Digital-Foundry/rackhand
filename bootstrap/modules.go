@@ -4,7 +4,9 @@ import (
 	laravel "go.laravel.com"
 
 	"rackhand/core"
+	"rackhand/modules/alerts"
 	"rackhand/modules/checks"
+	"rackhand/modules/proxmox"
 )
 
 // modules are the modules this build of Rackhand ships with, in the order the Modules page lists
@@ -12,5 +14,7 @@ import (
 func modules() []laravel.Package {
 	return core.Install(
 		checks.New(),
+		proxmox.New(),
+		alerts.New(),
 	)
 }
