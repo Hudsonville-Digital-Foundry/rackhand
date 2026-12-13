@@ -1,9 +1,11 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    Archive,
     Bell,
     Blocks,
     Cable,
+    Container,
     HardDrive,
     History,
     House,
@@ -44,7 +46,9 @@ const admin: Item[] = [
 /** Icons a module can name for its navigation. */
 const moduleIcons: Record<string, LucideIcon> = {
     activity: Activity,
+    archive: Archive,
     bell: Bell,
+    container: Container,
     'hard-drive': HardDrive,
     network: Network,
     server: Server,

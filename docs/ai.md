@@ -23,6 +23,8 @@ claude.ai and the Claude apps reach MCP servers from Anthropic's servers, so the
 | `proxmox_status`, `proxmox_power` | Proxmox nodes and guests with their state and load, and start, shut down, reboot or stop a guest (with the Proxmox module on). |
 | `truenas_status`, `truenas_scrub`, `truenas_replicate` | TrueNAS pools, snapshot and replication tasks and alerts, and starting a scrub or a replication now (with the TrueNAS module on). |
 | `unifi_status`, `unifi_restart`, `unifi_power_cycle` | UniFi devices, ports, clients and the cable check, and restarting a device or power-cycling a PoE port (with the UniFi module on). |
+| `kubernetes_status`, `kubernetes_restart`, `kubernetes_reconcile` | Nodes with Talos versions, workloads and Flux, and restarting a workload or reconciling a Kustomization or HelmRelease (with the Kubernetes module on). |
+| `backups_list`, `backups_run` | Backup CronJobs with their last success and result, and running one now (with the Backups module on). |
 | `alerts_list`, `alerts_silence` | What's firing in Alertmanager, and silencing one alert for a while (with the Alerts module on). |
 | `modules_list`, `modules_update` | Turn modules on or off and save their settings. Secrets are never read back. |
 | `theme_get`, `theme_update`, `audit_list` | The title and custom CSS, and who changed what. |
