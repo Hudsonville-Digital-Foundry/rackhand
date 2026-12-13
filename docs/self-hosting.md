@@ -14,6 +14,8 @@ The image is `ghcr.io/hudsonville-digital-foundry/rackhand:main`, rebuilt on eve
 
 The container runs as an unprivileged user, ID 10001 in group 10001. A volume made by an older image is owned by root, so give it to that user once: `docker compose run --rm --user root --entrypoint chown app -R 10001:10001 /app/storage`. In Kubernetes, set `runAsNonRoot: true` and `fsGroup: 10001` in the pod's security context so the volume is writable.
 
+To bring your links over from Homepage, run the import inside the container: `docker compose exec -T app rackhand services:import - < services.yaml`, or in Kubernetes `kubectl exec -i deploy/rackhand -- rackhand services:import - < services.yaml`. Services already on Home are skipped, so running it twice is safe.
+
 ## Settings
 
 | Variable | Default | What it does |

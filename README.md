@@ -8,7 +8,7 @@ Self-hosted with Docker, SQLite by default. Open source under the AGPL-3.0.
 
 ## Features
 
-- **Home.** Every service as a tile, grouped, with search (press `/`) and up or down from the status checks. Paste your Homepage `services.yaml` to bring your links over.
+- **Home.** Every service as a tile, grouped, with search (press `/`) and up or down from the status checks. Paste your Homepage `services.yaml` to bring your links over, or run `rackhand services:import services.yaml`. Homepage icon names such as `grafana.png` and `mdi-server` carry over.
 - **Rack planner.** Enter a rack's height in units and its width (19-inch or 10-inch), then click a unit to add a device or drag one to move it. Front, rear and full-depth devices, power per rack, which services run on which device, and cables port to port. Mark racks, devices and cables as planned to lay out what you haven't bought yet.
 - **Sites.** Keep the main rack and a mini rack somewhere else apart.
 - **Modules.** Turn integrations on and off. Their keys are stored encrypted and never shown again. Status checks, Proxmox, TrueNAS, UniFi, Kubernetes with Flux and Talos versions, backups and Alertmanager alerts ship now; the Talos API and pull-request changes are next ([roadmap](docs/roadmap.md)).
