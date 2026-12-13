@@ -49,7 +49,7 @@ export default function RackElevation({ rack, devices, services, face, selected,
     };
 
     return (
-        <figure className="shrink-0">
+        <figure className="shrink-0" data-slot="rack">
             <div
                 className={cn(
                     'relative grid grid-cols-[1.75rem_1fr_1.75rem] rounded-md border-2 border-rack bg-rack p-1 text-rack-foreground',
@@ -118,7 +118,9 @@ export default function RackElevation({ rack, devices, services, face, selected,
                                     selected === device.id && 'ring-2 ring-primary',
                                     onMove && 'cursor-grab active:cursor-grabbing',
                                 )}
+                                data-slot="device"
                                 data-kind={device.kind}
+                                data-planned={device.planned || undefined}
                             >
                                 <KindStripe kind={device.kind} />
                                 <span className="min-w-0 flex-1 truncate text-xs font-medium">

@@ -203,10 +203,17 @@ function Tile({ service, device }: { service: Service; device?: string }) {
         service.status === 'down' && service.check_enabled && 'border-destructive/50',
     );
 
-    if (!service.url) return <div className={className}>{body}</div>;
+    if (!service.url)
+        return (
+            <div data-slot="service-tile" data-status={service.status} className={className}>
+                {body}
+            </div>
+        );
 
     return (
         <a
+            data-slot="service-tile"
+            data-status={service.status}
             href={service.url}
             target="_blank"
             rel="noreferrer"
