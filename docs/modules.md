@@ -15,6 +15,17 @@ A module connects Rackhand to one thing in the lab, such as Proxmox, TrueNAS or 
 
 The Talos API and following Flux rollouts are next; see the [roadmap](roadmap.md).
 
+## From the command line
+
+`rackhand modules:list` shows each module and whether it's on. `rackhand modules:configure MODULE key=value ...` saves a module's settings and turns it on, with the same checks as the Modules page, so a wrong address or token is refused before anything is saved. Add `--off` to turn a module off. The setting keys are the field names each module's section below describes, such as `url`, `token_id` or `skip_tls_verify=true`.
+
+Keep secrets off the command line, where they end up in shell history: pass `--stdin` and send them as a JSON object instead.
+
+```sh
+kubectl exec deploy/rackhand -- rackhand modules:configure checks interval=60
+echo '{"api_key":"..."}' | kubectl exec -i deploy/rackhand -- rackhand modules:configure --stdin truenas url=https://nas.lab.test username=rackhand
+```
+
 ## Setting up Proxmox
 
 Rackhand talks to Proxmox with an API token. Make a user for it, such as `rackhand@pve`, then a token for that user with privilege separation off, and give the user a role on `/`:
