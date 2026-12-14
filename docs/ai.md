@@ -26,6 +26,7 @@ claude.ai and the Claude apps reach MCP servers from Anthropic's servers, so the
 | `kubernetes_status`, `kubernetes_restart`, `kubernetes_reconcile` | Nodes with Talos versions, workloads and Flux, and restarting a workload or reconciling a Kustomization or HelmRelease (with the Kubernetes module on). |
 | `backups_list`, `backups_run` | Backup CronJobs with their last success and result, and running one now (with the Backups module on). |
 | `alerts_list`, `alerts_silence` | What's firing in Alertmanager, and silencing one alert for a while (with the Alerts module on). |
+| `notifications_status`, `notifications_send_test`, `notifications_remove_device` | Your devices with phone notifications on and the problems already sent, a test push, and stopping pushes to a device (with the Phone notifications module on). Turning a device on happens in its own browser. |
 | `modules_list`, `modules_update` | Turn modules on or off and save their settings. Secrets are never read back. |
 | `theme_get`, `theme_update`, `audit_list` | The title and custom CSS, and who changed what. |
 

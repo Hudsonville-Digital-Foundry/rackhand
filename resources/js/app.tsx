@@ -37,3 +37,11 @@ if (import.meta.env.DEV && typeof document !== 'undefined') {
         router.reload();
     });
 }
+
+// The service worker makes Rackhand installable, shows its push notifications, and shows an
+// offline page when the server can't be reached. Pages always come from the server.
+if (!import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    });
+}

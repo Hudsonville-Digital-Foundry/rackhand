@@ -36,3 +36,7 @@ Set light values on `:root` and dark values on `.dark`:
 ```
 
 Keep artwork you don't own the rights to out of a public repository; mount it from a private one instead.
+
+## App icon and name
+
+Installed on a phone or computer, Rackhand takes its name from the title under **Settings**. To give the installed app your theme's icon, put `icon-192.png` and `icon-512.png` (square PNGs at those sizes) in the `RACKHAND_THEME_ASSETS` folder. Without them it uses Rackhand's own icon. On an iPhone, remove the Home Screen icon and add it again after changing either one.

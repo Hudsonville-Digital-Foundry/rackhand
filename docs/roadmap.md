@@ -14,6 +14,8 @@ Rackhand replaces a links dashboard and the handful of web UIs a homelab gets ch
 - **UniFi**: devices, clients and ports, restart and PoE power-cycle, and each cable checked against the switch port UniFi sees.
 - **Kubernetes and Flux**: nodes with their Talos and Kubernetes versions, workloads with their ready pods, and Flux Kustomizations and HelmReleases, with restart and reconcile.
 - **Backups**: each backup CronJob with its last success, failures and overdue jobs, with run now.
+- **Installs as an app** on phones and computers, with an offline page when the lab can't be reached.
+- **Phone notifications**: a push when something on Home turns critical, and when it clears.
 - Every action as an AI tool over MCP, an audit log, live updates on every open page, single sign-on, and themes.
 
 ## Next
