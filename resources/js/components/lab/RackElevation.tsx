@@ -4,6 +4,7 @@ import { kindLabel, unitRange } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Device, Face, Rack, Service } from '@/types';
 
+import Faceplate from './Faceplate';
 import StatusDot from './StatusDot';
 
 /** Rows in rem for one rack unit. A real unit is 44.45 mm; this keeps a 42U rack on one screen. */
@@ -53,7 +54,6 @@ export default function RackElevation({ rack, devices, services, face, selected,
             <div
                 className={cn(
                     'relative grid grid-cols-[1.75rem_1fr_1.75rem] rounded-md border-2 border-rack bg-rack p-1 text-rack-foreground',
-                    rack.planned && 'border-dashed bg-rack/60',
                 )}
             >
                 <Rail units={units} />
@@ -112,9 +112,9 @@ export default function RackElevation({ rack, devices, services, face, selected,
                                 style={{ gridRow: `${row(top)} / span ${device.height}`, gridColumn: 1 }}
                                 title={`${device.name}, ${unitRange(device.position, device.height)}`}
                                 className={cn(
-                                    'relative z-10 m-px flex min-h-0 items-center gap-2 overflow-hidden rounded-sm border border-black/20 bg-device px-2 text-left text-device-foreground shadow-sm transition-[box-shadow,transform] hover:ring-2 hover:ring-primary/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
-                                    back && 'bg-device/45 italic',
-                                    device.planned && 'border-2 border-dashed border-primary/70 bg-device/70',
+                                    '@container relative z-10 m-px flex min-h-0 overflow-hidden rounded-[3px] text-left text-device-foreground shadow-sm shadow-rack-slot/60 transition-[box-shadow,transform] hover:ring-2 hover:ring-primary/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
+                                    back && 'opacity-70',
+                                    device.planned && !rack.planned && 'opacity-75',
                                     selected === device.id && 'ring-2 ring-primary',
                                     onMove && 'cursor-grab active:cursor-grabbing',
                                 )}
@@ -122,22 +122,31 @@ export default function RackElevation({ rack, devices, services, face, selected,
                                 data-kind={device.kind}
                                 data-planned={device.planned || undefined}
                             >
-                                <KindStripe kind={device.kind} />
-                                <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                                    {back ? `Back of ${device.name}` : device.name}
-                                </span>
-                                {!back && device.height > 1 && (
-                                    <span className="hidden truncate text-[10px] opacity-70 sm:inline">
-                                        {[device.make, device.model].filter(Boolean).join(' ') ||
-                                            kindLabel(device.kind)}
+                                <Faceplate device={device} back={back}>
+                                    <KindStripe kind={device.kind} />
+                                    <span className="flex min-w-0 shrink flex-col leading-tight @[12rem]:max-w-[45%]">
+                                        <span className="truncate text-xs font-medium">
+                                            {back ? `Back of ${device.name}` : device.name}
+                                        </span>
+                                        {!back && device.height > 1 && (
+                                            <span className="truncate text-[10px] opacity-70">
+                                                {[device.make, device.model].filter(Boolean).join(' ') ||
+                                                    kindLabel(device.kind)}
+                                            </span>
+                                        )}
                                     </span>
-                                )}
-                                {!back && count > 0 && (
-                                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-1.5 text-[10px] text-foreground">
-                                        {down && <StatusDot status="down" className="size-1.5" />}
-                                        {count}
-                                    </span>
-                                )}
+                                    {device.planned && !rack.planned && !back && (
+                                        <span className="shrink-0 rounded-full bg-primary/25 px-1.5 text-[9px] font-medium">
+                                            Planned
+                                        </span>
+                                    )}
+                                    {!back && count > 0 && (
+                                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-1.5 text-[10px] text-foreground">
+                                            {down && <StatusDot status="down" className="size-1.5" />}
+                                            {count}
+                                        </span>
+                                    )}
+                                </Faceplate>
                             </button>
                         );
                     })}
@@ -178,15 +187,17 @@ function KindStripe({ kind }: { kind: string }) {
             firewall: 'bg-destructive',
             'access-point': 'bg-info',
             'patch-panel': 'bg-muted-foreground',
+            kvm: 'bg-info',
+            shelf: 'bg-muted-foreground',
             server: 'bg-primary',
             'mini-pc': 'bg-primary',
             sbc: 'bg-primary',
             storage: 'bg-success',
             ups: 'bg-warning',
             pdu: 'bg-warning',
-        }[kind] ?? 'bg-muted-foreground/50';
+        }[kind] ?? 'bg-muted-foreground';
 
-    return <span aria-hidden className={cn('h-3/5 max-h-4 w-1 shrink-0 rounded-full', color)} />;
+    return <span aria-hidden className={cn('h-3/5 max-h-4 w-[3px] shrink-0 rounded-full', color)} />;
 }
 
 /** The unit under the pointer when something is dropped on a device, counted from its top. */
