@@ -2,7 +2,7 @@
  * The building blocks every core and module page uses. The primitives are shadcn/ui components
  * styled by the theme tokens in app.css, so a theme an owner saves restyles every page.
  */
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -15,6 +15,7 @@ export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 export { Dialog } from './dialog';
 export { Kbd, Skeleton } from './skeleton';
 export { Checkbox, Input, Label, Select, Textarea, inputClass } from './input';
+export { PageTabs, type PageTab } from './tabs';
 export { TableBody, TableCell, TableHead, TableHeader, TableRoot, TableRow } from './table';
 
 export function PageHeader({
@@ -106,19 +107,42 @@ const hiddenOnPhones: Record<number, string> = {
 };
 
 /// A table that scrolls sideways inside its panel when it's wider than the screen. `hideOnPhones`
-/// lists secondary columns, counted from 1, to leave out below the `sm` breakpoint.
+/// lists secondary columns, counted from 1, to leave out below the `sm` breakpoint. On phones a
+/// table with four or more columns stacks each row as a card: the first cell is its title, a
+/// column with no header (row buttons) sits beside it, and the rest read "Header … value" below
+/// (see `table[data-stack]` in app.css). `stack` turns that on or off for any table.
+/// `widths` fixes each column's share, so several tables on one page line up.
 export function Table({
     headers,
     children,
     empty,
     hideOnPhones = [],
+    stack = headers.length >= 4,
+    widths,
 }: {
     headers: string[];
     children: ReactNode;
     empty?: string;
     hideOnPhones?: number[];
+    stack?: boolean;
+    widths?: string[];
 }) {
+    const ref = useRef<HTMLTableElement>(null);
     const rows = Array.isArray(children) ? children.length : children ? 1 : 0;
+
+    // Each cell carries its column's header for the stacked phone layout. The first column shown on
+    // phones is the card's title, and a column with no header holds the row's buttons.
+    useLayoutEffect(() => {
+        if (!stack) return;
+        const title = headers.findIndex((_, i) => !hideOnPhones.includes(i + 1));
+        ref.current?.querySelectorAll('tbody > tr').forEach((row) => {
+            Array.from(row.children).forEach((cell, i) => {
+                const role = i === title ? 'title' : headers[i] ? 'field' : 'actions';
+                cell.setAttribute('data-label', headers[i] ?? '');
+                cell.setAttribute('data-stack', role);
+            });
+        });
+    });
 
     if (rows === 0 && empty) {
         return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
@@ -128,7 +152,14 @@ export function Table({
 
     return (
         <div className="-mx-4 overflow-x-auto px-4">
-            <TableRoot className={hidden}>
+            <TableRoot ref={ref} className={cn(hidden, widths && 'sm:table-fixed')} data-stack={stack || undefined}>
+                {widths && (
+                    <colgroup>
+                        {widths.map((width, i) => (
+                            <col key={i} style={{ width }} />
+                        ))}
+                    </colgroup>
+                )}
                 <TableHeader>
                     <tr className="border-b">
                         {headers.map((header) => (

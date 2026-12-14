@@ -54,7 +54,7 @@ export default function Index({
             <Panel>
                 <Table
                     headers={['From', 'To', 'Kind', 'Label', '']}
-                    hideOnPhones={[3, 4]}
+                    hideOnPhones={[]}
                     empty={devices.length < 2 ? 'Add at least two devices, then connect them here.' : 'No cables yet.'}
                 >
                     {cables.map((cable) => (
@@ -62,7 +62,7 @@ export default function Index({
                             <Cell className="text-sm">{end(cable.from_device_id, cable.from_port)}</Cell>
                             <Cell className="text-sm">{end(cable.to_device_id, cable.to_port)}</Cell>
                             <Cell className="text-sm">
-                                <span className="flex items-center gap-2">
+                                <span className="inline-flex flex-wrap items-center gap-2">
                                     <span
                                         aria-hidden
                                         className="size-2.5 rounded-full border"

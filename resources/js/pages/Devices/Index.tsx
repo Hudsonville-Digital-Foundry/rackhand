@@ -40,7 +40,7 @@ export default function Index({
             <Panel>
                 <Table
                     headers={['Name', 'Kind', 'Where', 'Power', 'Services', '']}
-                    hideOnPhones={[2, 4, 5]}
+                    hideOnPhones={[2]}
                     empty="No devices yet. Add one here or click a unit in a rack."
                 >
                     {devices.map((device) => (

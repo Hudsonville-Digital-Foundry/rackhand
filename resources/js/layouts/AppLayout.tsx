@@ -12,8 +12,8 @@ import {
     House,
     LayoutGrid,
     LogOut,
+    Menu,
     Network,
-    Plug,
     Server,
     Settings,
     type LucideIcon,
@@ -22,17 +22,18 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
 import Logo from '@/components/Logo';
-import { Select } from '@/components/ui';
+import { Dialog, Select } from '@/components/ui';
 import { live, useLab, type Change } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
+/** `phone` puts a page in the phone tab bar; everything else is under More. */
 type Item = { href: string; label: string; icon: LucideIcon; phone?: boolean };
 
 const navigation: Item[] = [
     { href: '/', label: 'Home', icon: House, phone: true },
     { href: '/racks', label: 'Racks', icon: Server, phone: true },
-    { href: '/devices', label: 'Devices', icon: LayoutGrid },
+    { href: '/devices', label: 'Devices', icon: LayoutGrid, phone: true },
     { href: '/cables', label: 'Cables', icon: Cable },
     { href: '/services', label: 'Services', icon: Activity, phone: true },
 ];
@@ -40,8 +41,7 @@ const navigation: Item[] = [
 const admin: Item[] = [
     { href: '/modules', label: 'Modules', icon: Blocks },
     { href: '/audit', label: 'Audit log', icon: History },
-    { href: '/settings/connections', label: 'AI connections', icon: Plug },
-    { href: '/settings', label: 'Settings', icon: Settings, phone: true },
+    { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
 /** Icons a module can name for its navigation. */
@@ -85,7 +85,6 @@ export default function AppLayout({
 
     const isActive = (href: string) => {
         if (href === '/') return path === '/';
-        if (href === '/settings') return path === '/settings';
         return path === href || path.startsWith(`${href}/`);
     };
     const modules: Item[] = module_navigation.map((item) => ({
@@ -130,10 +129,12 @@ export default function AppLayout({
                 <header className="flex items-center gap-3 border-b bg-card px-4 py-3 lg:hidden">
                     <Link href="/" className="flex items-center gap-2 font-heading font-semibold">
                         <Logo />
-                        <span className="max-sm:sr-only">{name}</span>
+                        <span className="truncate">{name}</span>
                     </Link>
-                    <SiteSwitcher />
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ml-auto max-w-[45%]">
+                        <SiteSwitcher />
+                    </div>
+                    <div className="flex items-center gap-1 max-sm:hidden">
                         <AppearanceToggle />
                         <button
                             type="button"
@@ -175,7 +176,16 @@ export default function AppLayout({
                 </main>
             </div>
 
-            <TabBar items={[...navigation, ...admin].filter((item) => item.phone)} isActive={isActive} />
+            <TabBar
+                items={navigation.filter((item) => item.phone)}
+                more={[
+                    { label: 'Lab', items: navigation.filter((item) => !item.phone) },
+                    { label: 'Modules', items: modules },
+                    { label: 'Admin', items: admin },
+                ]}
+                isActive={isActive}
+                userName={auth.user?.name}
+            />
             {(shown || note) && (
                 <div
                     role="status"
@@ -222,43 +232,143 @@ function NavGroup({ label, items, isActive }: { label?: string; items: Item[]; i
     );
 }
 
-/** The main pages within thumb's reach on a phone. */
-function TabBar({ items, isActive }: { items: Item[]; isActive: (href: string) => boolean }) {
-    return (
-        <nav
-            aria-label="Main"
-            className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
-        >
-            <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-                {items.map((item) => {
-                    const active = isActive(item.href);
-                    const Icon = item.icon;
+/**
+ * The main pages within thumb's reach on a phone, and More for the rest: the other lab pages,
+ * every module that's on, admin, appearance and signing out.
+ */
+function TabBar({
+    items,
+    more,
+    isActive,
+    userName,
+}: {
+    items: Item[];
+    more: { label: string; items: Item[] }[];
+    isActive: (href: string) => boolean;
+    userName?: string;
+}) {
+    const [open, setOpen] = useState(false);
+    const url = usePage().url;
+    const groups = more.filter((group) => group.items.length > 0);
+    const moreActive = groups.some((group) => group.items.some((item) => isActive(item.href)));
 
-                    return (
-                        <li key={item.href}>
-                            <Link
-                                href={item.href}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    'flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors',
-                                    active ? 'font-medium text-primary' : 'text-muted-foreground',
-                                )}
+    useEffect(() => setOpen(false), [url]);
+
+    const tab = (label: string, Icon: LucideIcon, active: boolean, inner: (body: ReactNode) => ReactNode) =>
+        inner(
+            <>
+                <span
+                    className={cn(
+                        'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                        active && 'bg-primary/10',
+                    )}
+                >
+                    <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
+                </span>
+                {label}
+            </>,
+        );
+    const tabClass = (active: boolean) =>
+        cn(
+            'flex w-full flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors',
+            active ? 'font-medium text-primary' : 'text-muted-foreground',
+        );
+
+    return (
+        <>
+            <nav
+                aria-label="Main"
+                data-slot="tab-bar"
+                className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden print:hidden"
+            >
+                <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
+                    {items.map((item) => {
+                        const active = isActive(item.href);
+
+                        return (
+                            <li key={item.href}>
+                                {tab(item.label, item.icon, active, (body) => (
+                                    <Link
+                                        href={item.href}
+                                        aria-current={active ? 'page' : undefined}
+                                        className={tabClass(active)}
+                                    >
+                                        {body}
+                                    </Link>
+                                ))}
+                            </li>
+                        );
+                    })}
+                    <li>
+                        {tab('More', Menu, moreActive || open, (body) => (
+                            <button
+                                type="button"
+                                aria-haspopup="dialog"
+                                aria-expanded={open}
+                                className={tabClass(moreActive || open)}
+                                onClick={() => setOpen(true)}
                             >
-                                <span
-                                    className={cn(
-                                        'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                                        active && 'bg-primary/10',
-                                    )}
-                                >
-                                    <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
-                                </span>
-                                {item.label}
-                            </Link>
-                        </li>
-                    );
-                })}
-            </ul>
-        </nav>
+                                {body}
+                            </button>
+                        ))}
+                    </li>
+                </ul>
+            </nav>
+            <Dialog open={open} onClose={() => setOpen(false)} title="More">
+                <div className="space-y-5">
+                    {groups.map((group) => (
+                        <section key={group.label} aria-label={group.label}>
+                            <h3 className="pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                {group.label}
+                            </h3>
+                            <ul className="grid grid-cols-2 gap-2">
+                                {group.items.map((item) => {
+                                    const Icon = item.icon;
+                                    const active = isActive(item.href);
+
+                                    return (
+                                        <li key={item.href}>
+                                            <Link
+                                                href={item.href}
+                                                aria-current={active ? 'page' : undefined}
+                                                className={cn(
+                                                    'flex items-center gap-2.5 rounded-lg border px-3 py-3 text-sm transition-colors',
+                                                    active
+                                                        ? 'border-primary/40 bg-primary/10 font-medium text-foreground'
+                                                        : 'bg-card hover:bg-accent',
+                                                )}
+                                            >
+                                                <Icon
+                                                    className={cn(
+                                                        'size-4 shrink-0',
+                                                        active ? 'text-primary' : 'text-muted-foreground',
+                                                    )}
+                                                />
+                                                <span className="truncate">{item.label}</span>
+                                            </Link>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </section>
+                    ))}
+                    <section aria-label="You" className="flex flex-wrap items-center gap-3 border-t pt-4">
+                        <AppearanceToggle />
+                        {userName && (
+                            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{userName}</span>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => router.post('/logout')}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            <LogOut className="size-4" />
+                            Sign out
+                        </button>
+                    </section>
+                </div>
+            </Dialog>
+        </>
     );
 }
 

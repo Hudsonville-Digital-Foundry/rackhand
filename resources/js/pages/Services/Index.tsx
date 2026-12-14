@@ -66,7 +66,7 @@ export default function Index({
                 )}
                 {groups.map(([group, list]) => (
                     <Panel key={group} title={group}>
-                        <Table headers={['Service', 'Runs on', 'Status', '']} hideOnPhones={[2]}>
+                        <Table headers={['Service', 'Runs on', 'Status', '']} widths={['46%', '22%', '22%', '10%']}>
                             {list.map((service) => (
                                 <tr key={service.id}>
                                     <Cell>
@@ -95,7 +95,7 @@ export default function Index({
                                     <Cell className="text-sm">
                                         {service.check_enabled ? (
                                             <span
-                                                className="flex items-center gap-2"
+                                                className="inline-flex items-center gap-2"
                                                 title={`Checked ${ago(service.checked_at)}`}
                                             >
                                                 <StatusDot status={service.status} />

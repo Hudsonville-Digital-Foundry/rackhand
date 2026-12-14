@@ -95,7 +95,7 @@ export default function Index({
                     className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                 >
                     {problem
-                        ? `Rackhand can't read Proxmox: ${problem}. Check the address and token under Modules.`
+                        ? `Rackhand can't read Proxmox: ${problem.replace(/\.$/, '')}. Check the address and token under Modules.`
                         : error}
                 </div>
             )}

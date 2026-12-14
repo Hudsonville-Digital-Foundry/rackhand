@@ -4,7 +4,7 @@ Rackhand is an MCP server, so Claude or another MCP client can read the lab and 
 
 ## Connecting Claude
 
-Open **AI connections** and copy the MCP server address (your Rackhand address plus `/mcp`). In Claude, add a custom connector with that address and sign in when asked. Clients that take a header instead, such as Claude Code, can use a personal token from the same page, sent as `Authorization: Bearer <token>`.
+Open **Settings**, then **AI connections**, and copy the MCP server address (your Rackhand address plus `/mcp`). In Claude, add a custom connector with that address and sign in when asked. Clients that take a header instead, such as Claude Code, can use a personal token from the same page, sent as `Authorization: Bearer <token>`.
 
 ## Keeping Rackhand private
 

@@ -1,11 +1,25 @@
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { SiteDialog } from '@/components/lab/forms';
-import { Button, buttonVariants, Cell, Field, Input, PageHeader, Panel, Table, Textarea } from '@/components/ui';
+import {
+    Button,
+    buttonVariants,
+    Cell,
+    Field,
+    Input,
+    PageHeader,
+    PageTabs,
+    Panel,
+    Table,
+    Textarea,
+} from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { settingsTabs } from '@/lib/settings';
 import type { AuthUser, SharedProps, Site } from '@/types';
+
+type Tab = 'lab' | 'sign-in';
 
 interface Props {
     logins: AuthUser[];
@@ -21,93 +35,110 @@ interface Props {
 export default function Settings({ logins, user_id, sso, sso_confirmed, theme, theme_file }: Props) {
     const { sites = [] } = usePage<SharedProps>().props;
     const [site, setSite] = useState<{ site: Site | null } | null>(null);
+    const [tab, setTab] = useState<Tab>(() =>
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'sign-in'
+            ? 'sign-in'
+            : 'lab',
+    );
+    const switchTab = (next: string) => {
+        if (next === 'connections') return;
+        setTab(next as Tab);
+        window.history.replaceState(window.history.state, '', next === 'lab' ? '/settings' : `/settings?tab=${next}`);
+    };
 
     return (
         <AppLayout title="Settings">
             <PageHeader title="Settings" />
+            <PageTabs
+                label="Settings"
+                tabs={settingsTabs.map((t) => (t.key === 'connections' ? t : { ...t, href: undefined }))}
+                value={tab}
+                onChange={switchTab}
+            />
             <div className="space-y-6">
-                <Panel
-                    title="Sites"
-                    description="Places with their own racks, such as the main lab and a mini rack somewhere else."
-                    actions={
-                        <Button size="sm" variant="outline" onClick={() => setSite({ site: null })}>
-                            <Plus /> Add a site
-                        </Button>
-                    }
-                >
-                    <Table headers={['Name', 'Location', '']} hideOnPhones={[2]}>
-                        {sites.map((s) => (
-                            <tr key={s.id}>
-                                <Cell className="font-medium">{s.name}</Cell>
-                                <Cell className="text-sm text-muted-foreground">{s.location}</Cell>
-                                <Cell className="text-right">
-                                    <Button size="sm" variant="ghost" onClick={() => setSite({ site: s })}>
-                                        Edit
-                                    </Button>
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Table>
-                </Panel>
-
-                <ThemePanel theme={theme} themeFile={theme_file} />
-
-                <Panel title="Who can sign in" description="Everyone here sees and changes the whole lab.">
-                    <Table headers={['Name', 'Email', '']} hideOnPhones={[2]}>
-                        {logins.map((login) => (
-                            <tr key={login.id}>
-                                <Cell>{login.name}</Cell>
-                                <Cell>{login.email}</Cell>
-                                <Cell className="text-right">
-                                    {login.id !== user_id && (
-                                        <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            onClick={() =>
-                                                router.delete(`/settings/logins/${login.id}`, { preserveScroll: true })
-                                            }
-                                        >
-                                            Remove
-                                        </Button>
-                                    )}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Table>
-                    <LoginForm />
-                </Panel>
-
-                <PasswordPanel sso={sso} confirmed={sso_confirmed} />
-
-                {sso && (
-                    <Panel title={sso.name} description={`Sign in to Rackhand with your ${sso.name} account.`}>
-                        {sso.linked ? (
-                            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                                <span>Your login is linked.</span>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => router.delete('/settings/sso', { preserveScroll: true })}
-                                >
-                                    Unlink
+                {tab === 'lab' && (
+                    <>
+                        <Panel
+                            title="Sites"
+                            description="Places with their own racks, such as the main lab and a mini rack somewhere else."
+                            actions={
+                                <Button size="sm" variant="outline" onClick={() => setSite({ site: null })}>
+                                    <Plus /> Add a site
                                 </Button>
-                            </div>
-                        ) : (
-                            <a href="/settings/sso" className={buttonVariants({ size: 'sm' })}>
-                                Link {sso.name}
-                            </a>
-                        )}
-                    </Panel>
+                            }
+                        >
+                            <Table headers={['Name', 'Location', '']} hideOnPhones={[2]}>
+                                {sites.map((s) => (
+                                    <tr key={s.id}>
+                                        <Cell className="font-medium">{s.name}</Cell>
+                                        <Cell className="text-sm text-muted-foreground">{s.location}</Cell>
+                                        <Cell className="text-right">
+                                            <Button size="sm" variant="ghost" onClick={() => setSite({ site: s })}>
+                                                Edit
+                                            </Button>
+                                        </Cell>
+                                    </tr>
+                                ))}
+                            </Table>
+                        </Panel>
+
+                        <ThemePanel theme={theme} themeFile={theme_file} />
+                    </>
                 )}
 
-                <Panel
-                    title="AI connections"
-                    description="Use Claude or another MCP client to check on the lab, plan racks, and make changes."
-                >
-                    <Link href="/settings/connections" className="text-sm text-primary hover:underline">
-                        Manage AI connections
-                    </Link>
-                </Panel>
+                {tab === 'sign-in' && (
+                    <>
+                        <Panel title="Who can sign in" description="Everyone here sees and changes the whole lab.">
+                            <Table headers={['Name', 'Email', '']} hideOnPhones={[2]}>
+                                {logins.map((login) => (
+                                    <tr key={login.id}>
+                                        <Cell>{login.name}</Cell>
+                                        <Cell>{login.email}</Cell>
+                                        <Cell className="text-right">
+                                            {login.id !== user_id && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    onClick={() =>
+                                                        router.delete(`/settings/logins/${login.id}`, {
+                                                            preserveScroll: true,
+                                                        })
+                                                    }
+                                                >
+                                                    Remove
+                                                </Button>
+                                            )}
+                                        </Cell>
+                                    </tr>
+                                ))}
+                            </Table>
+                            <LoginForm />
+                        </Panel>
+
+                        <PasswordPanel sso={sso} confirmed={sso_confirmed} />
+
+                        {sso && (
+                            <Panel title={sso.name} description={`Sign in to Rackhand with your ${sso.name} account.`}>
+                                {sso.linked ? (
+                                    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                                        <span>Your login is linked.</span>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => router.delete('/settings/sso', { preserveScroll: true })}
+                                        >
+                                            Unlink
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <a href="/settings/sso" className={buttonVariants({ size: 'sm' })}>
+                                        Link {sso.name}
+                                    </a>
+                                )}
+                            </Panel>
+                        )}
+                    </>
+                )}
             </div>
             <SiteDialog open={site !== null} site={site?.site ?? null} onClose={() => setSite(null)} />
         </AppLayout>

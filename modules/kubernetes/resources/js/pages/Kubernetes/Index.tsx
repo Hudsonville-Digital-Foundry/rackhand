@@ -106,7 +106,9 @@ export default function Index({ cluster, problem }: { cluster: Cluster; problem:
                     role="alert"
                     className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                 >
-                    {problem ? `Rackhand can't read Kubernetes: ${problem}. Check the module under Modules.` : error}
+                    {problem
+                        ? `Rackhand can't read Kubernetes: ${problem.replace(/\.$/, '')}. Check the module under Modules.`
+                        : error}
                 </div>
             )}
 

@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Cable as CableIcon, Pencil, Plus, Printer } from 'lucide-react';
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 
 import { Badge, Button, buttonVariants, Checkbox, Panel } from '@/components/ui';
 import { kindLabel, unitRange } from '@/lib/format';
@@ -72,6 +72,18 @@ export default function Planner({
     const select = (device: Device | null, port: string | null = null) => {
         setSelectedId(device?.id ?? null);
         setSelectedPort(port);
+    };
+    // Below xl the device panel sits under the drawing, so bring it into view when a device is
+    // picked, and the drawing back when the panel closes.
+    const aside = useRef<HTMLElement>(null);
+    const drawing = useRef<HTMLDivElement>(null);
+    const stacked = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1279px)').matches;
+    const pick = (device: Device | null, fromPanel = false) => {
+        select(device);
+        if (!stacked() || (!device && !fromPanel)) return;
+        requestAnimationFrame(() =>
+            (device ? aside : drawing).current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        );
     };
 
     const move = (deviceId: number, rack: Rack | null, top: number | null) => {
@@ -159,7 +171,7 @@ export default function Planner({
             )}
 
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-                <div className="min-w-0 space-y-4">
+                <div ref={drawing} className="min-w-0 scroll-mt-4 space-y-4">
                     {shown.length === 0 ? (
                         <Panel>
                             <div className="py-8 text-center">
@@ -175,7 +187,7 @@ export default function Planner({
                     ) : (
                         <Workspace zoom={zoom} onZoom={setZoom} className="h-[calc(100dvh-15rem)] min-h-[30rem]">
                             {view === 'racks' ? (
-                                <div className="inline-flex min-w-full items-start gap-16 p-8">
+                                <div className="inline-flex min-w-full items-start gap-10 p-4 sm:gap-16 sm:p-8">
                                     {shown.map((rack) => {
                                         const totals = rackTotals(rack, devices);
                                         return (
@@ -222,7 +234,7 @@ export default function Planner({
                                                             scale={zoom}
                                                             selected={selectedId}
                                                             selectedPort={selectedPort}
-                                                            onSelect={(device) => select(device)}
+                                                            onSelect={(device) => pick(device)}
                                                             onAdd={(position, f) =>
                                                                 setDeviceDialog({
                                                                     device: null,
@@ -246,7 +258,7 @@ export default function Planner({
                                     cables={cables}
                                     showFree={showFree}
                                     selected={selectedId}
-                                    onSelect={(device) => select(device)}
+                                    onSelect={(device) => pick(device)}
                                     onCable={(cable) => setCableDialog({ cable })}
                                     onConnect={(device, port) => openPort(device, port)}
                                 />
@@ -258,12 +270,15 @@ export default function Planner({
                         devices={offRails}
                         racks={racks}
                         selected={selectedId}
-                        onSelect={(device) => select(device)}
+                        onSelect={(device) => pick(device)}
                         onDrop={(id) => move(id, null, null)}
                     />
                 </div>
 
-                <aside className="space-y-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:self-start xl:overflow-y-auto">
+                <aside
+                    ref={aside}
+                    className="scroll-mt-4 space-y-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:self-start xl:overflow-y-auto"
+                >
                     {selected ? (
                         <DevicePanel
                             key={selected.id}
@@ -280,7 +295,7 @@ export default function Planner({
                             onAddPorts={() => setPortDialog({ port: null, device: selected })}
                             onOpenPort={(name) => openPort(selected, name)}
                             onCable={(cable) => setCableDialog(cable ? { cable } : { cable: null, from: selected.id })}
-                            onClose={() => select(null)}
+                            onClose={() => pick(null, true)}
                         />
                     ) : (
                         <SiteSummary
