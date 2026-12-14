@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -56,6 +58,23 @@ func fakeKube(t *testing.T, calls *[]kubeCall) *httptest.Server {
 		"/apis/batch/v1/jobs": `{"items":[
 			{"metadata":{"namespace":"apps","name":"photos-restic-1","creationTimestamp":"` + recent + `","ownerReferences":[{"kind":"CronJob","name":"photos-restic","uid":"u-2"}]},
 			 "status":{"conditions":[{"type":"Failed","status":"True"}]}}]}`,
+		"/apis/traefik.io/v1alpha1/ingressroutes": `{"items":[
+			{"metadata":{"namespace":"apps","name":"immich"},"spec":{"routes":[{"match":"Host(` + "`photos.lab.test`" + `) || Host(` + "`immich.lab.test`" + `)","services":[{"name":"immich","port":2283}]}]}},
+			{"metadata":{"namespace":"network","name":"pve"},"spec":{"routes":[{"match":"Host(` + "`pve.lab.test`" + `)","services":[{"name":"pve","port":8006}]}]}}]}`,
+		"/apis/networking.k8s.io/v1/ingresses": `{"items":[
+			{"metadata":{"namespace":"apps","name":"paperless"},"spec":{"rules":[{"host":"paperless.lab.test","http":{"paths":[{"backend":{"service":{"name":"paperless"}}}]}}]}}]}`,
+		"/api/v1/services": `{"items":[
+			{"metadata":{"namespace":"apps","name":"immich"},"spec":{"selector":{"app":"immich"}}},
+			{"metadata":{"namespace":"apps","name":"paperless"},"spec":{"selector":{"app":"paperless"}}},
+			{"metadata":{"namespace":"network","name":"pve"},"spec":{"type":"ExternalName","externalName":"pve-1.lab.test"}}]}`,
+		"/api/v1/pods": `{"items":[
+			{"metadata":{"namespace":"apps","name":"immich-6d8f7c9b5d-abcde","labels":{"app":"immich"},"ownerReferences":[{"kind":"ReplicaSet","name":"immich-6d8f7c9b5d"}]},
+			 "spec":{"nodeName":"cp-1"},"status":{"phase":"Running","hostIP":"10.0.10.11","conditions":[{"type":"Ready","status":"True"}]}},
+			{"metadata":{"namespace":"apps","name":"immich-6d8f7c9b5d-fghij","labels":{"app":"immich"},"ownerReferences":[{"kind":"ReplicaSet","name":"immich-6d8f7c9b5d"}]},
+			 "spec":{"nodeName":"worker-1"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True"}]}},
+			{"metadata":{"namespace":"apps","name":"immich-migrate-x1","labels":{"app":"immich"}},"spec":{"nodeName":"worker-1"},"status":{"phase":"Succeeded"}},
+			{"metadata":{"namespace":"apps","name":"paperless-0","labels":{"app":"paperless"},"ownerReferences":[{"kind":"StatefulSet","name":"paperless"}]},
+			 "spec":{"nodeName":"worker-1"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"False"}]}}]}`,
 		"/apis/batch/v1/namespaces/apps/cronjobs/docs-restic": `{"metadata":{"namespace":"apps","name":"docs-restic","uid":"u-1"},
 			"spec":{"jobTemplate":{"metadata":{"labels":{"app":"backup"}},"spec":{"template":{"spec":{"containers":[{"name":"restic","image":"restic"}]}}}}}}`,
 	}
@@ -201,4 +220,71 @@ func TestBackupsShowLastRunsAndRunNow(t *testing.T) {
 	// Backups reads the cluster through the Kubernetes module, so with that off the page says so.
 	c.ActingAs(user).From("/modules").PutJSON("/modules/kubernetes", map[string]any{"enabled": false}).AssertRedirect("/modules")
 	tests.Page(c.ActingAs(user).Get("/backups"), "Backups/Index").AssertSee("the Kubernetes module is off")
+}
+
+func TestKubernetesShowsWhatServesEachService(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Lab(t, c)
+	var calls []kubeCall
+	server := fakeKube(t, &calls)
+	file := filepath.Join(t.TempDir(), "services.yaml")
+	yaml := `
+- Lab:
+    - Immich:
+        href: https://Photos.lab.test/
+    - Paperless:
+        href: https://paperless.lab.test
+    - Proxmox:
+        href: https://pve.lab.test:8006
+    - Router:
+        href: https://router.lab.test
+`
+	if err := os.WriteFile(file, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.CommandArgs([]string{"services:import", file}).AssertSuccessful()
+	c.ActingAs(user).From("/devices").PostJSON("/devices", map[string]any{"site_id": tests.Site(t, c).ID, "name": "cp-1", "kind": "mini-pc", "height": 1, "face": "front"}).AssertRedirect("/devices")
+
+	tests.Page(c.ActingAs(user).Get("/"), "Home").AssertDontSee("pods on")
+
+	c.CommandArgs([]string{"modules:configure", "kubernetes", "url=" + server.URL}).AssertFailed()
+	c.CommandArgs([]string{"modules:configure", "kubernetes", "url=" + server.URL, "token=sa-token"}).AssertSuccessful()
+
+	page := tests.Page(c.ActingAs(user).Get("/"), "Home").
+		AssertSee("2/2 pods on cp-1, worker-1").AssertSee("0/1 pods on worker-1").AssertSee("Forwarded to pve-1.lab.test")
+	type fact struct {
+		Level     string  `json:"level"`
+		Text      string  `json:"text"`
+		DeviceIDs []int64 `json:"device_ids"`
+	}
+	facts := page.Prop[map[string][]fact]("facts")
+	if len(facts) != 3 {
+		t.Fatalf("facts = %+v", facts)
+	}
+	levels := map[string]string{}
+	for _, list := range facts {
+		levels[list[0].Text] = list[0].Level
+		if strings.HasPrefix(list[0].Text, "2/2") && len(list[0].DeviceIDs) != 1 {
+			t.Fatalf("immich should run on the cp-1 device: %+v", list[0])
+		}
+	}
+	if levels["2/2 pods on cp-1, worker-1"] != "ok" || levels["0/1 pods on worker-1"] != "critical" {
+		t.Fatalf("levels = %+v", levels)
+	}
+
+	type route struct {
+		Workloads []string `json:"workloads"`
+	}
+	result, err := tools.Run(c.Context(), user, toolNamed(t, core.Tools(c.Context()), "kubernetes_list_routes"), jsontext.Value(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(result)
+	var routes map[string]route
+	if err := json.Unmarshal(raw, &routes); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(routes["immich.lab.test"].Workloads, []string{"apps/immich"}) || !slices.Equal(routes["paperless.lab.test"].Workloads, []string{"apps/paperless"}) {
+		t.Fatalf("routes = %+v", routes)
+	}
 }

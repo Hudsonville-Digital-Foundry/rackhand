@@ -170,6 +170,15 @@ export interface AuditEvent {
 }
 
 /** Something a module wants on Home: an offline node, a firing alert. */
+/** What a module knows about one service, such as the pods that serve it. */
+export interface Fact {
+    module: string;
+    level: 'ok' | 'warning' | 'critical';
+    text: string;
+    href?: string;
+    device_ids?: number[];
+}
+
 export interface Notice {
     module: string;
     level: 'critical' | 'warning' | 'info';
