@@ -31,6 +31,14 @@ func moduleTools() []tools.Tool {
 			Run: func(ctx context.Context, _ tools.Call) (any, error) { return Load(ctx) },
 		},
 		{
+			Name: "kubernetes_list_routes", Title: "List host routes",
+			Description: "Which host names the cluster's ingresses (Traefik IngressRoutes and Ingresses) route, keyed by host: the workloads behind each, " +
+				"how many of their pods are ready, the nodes they run on with their rack plan device IDs, or where a Service with no pods forwards to. " +
+				"Home matches a service's address to these hosts.",
+			Schema: tools.Object(map[string]any{}), Effect: tools.Read,
+			Run: func(ctx context.Context, _ tools.Call) (any, error) { return Routes(ctx) },
+		},
+		{
 			Name: "kubernetes_restart", Title: "Restart a workload",
 			Description: "Restart a Deployment, StatefulSet or DaemonSet's pods, as kubectl rollout restart does. Pods are replaced one at a time, but a " +
 				"workload with one replica is down while its new pod starts. Confirm with the user first.",

@@ -8,7 +8,7 @@ A module connects Rackhand to one thing in the lab, such as Proxmox, TrueNAS or 
 | Proxmox | The cluster's nodes with their CPU and memory, every VM and container with its state, and start, shut down, reboot and stop. A node links to the device of the same name in the rack plan. An offline node shows on Home. |
 | TrueNAS | Pools with their health, space and last scrub, periodic snapshot and replication tasks with their last run, and TrueNAS's own alerts, with scrub now and replicate now. An unhealthy pool or a failed task shows on Home. |
 | UniFi | Every UniFi device with its state, load, ports and clients, and each cable in the rack plan checked against the switch port it plugs into. Restart a device or power-cycle a PoE port. An offline device or a cable with no link shows on Home. |
-| Kubernetes | Nodes with their readiness, roles, Talos and Kubernetes versions; every Deployment, StatefulSet and DaemonSet with its ready pods; and Flux Kustomizations and HelmReleases with whether they applied. Restart a workload, or ask Flux to reconcile now. Nodes that aren't ready, failed Flux objects and workloads with no ready pods show on Home. |
+| Kubernetes | Nodes with their readiness, roles, Talos and Kubernetes versions; every Deployment, StatefulSet and DaemonSet with its ready pods; and Flux Kustomizations and HelmReleases with whether they applied. Restart a workload, or ask Flux to reconcile now. Each service on Home whose address an ingress routes shows its ready pods and the nodes they run on. Nodes that aren't ready, failed Flux objects and workloads with no ready pods show on Home. |
 | Backups | Each backup CronJob with when it last succeeded and how its latest run went, with run now. A failed or overdue backup shows on Home. Needs the Kubernetes module. |
 | Alerts | What's firing in Alertmanager, critical first, on its own page and on Home, with silences for an hour, 4 hours, a day or a week. |
 | Phone notifications | A push to your phone or computer when something on Home turns critical (a node, a backup, a firing alert, a service going down), and again when it clears. Warnings too if you want them. |
@@ -56,7 +56,13 @@ metadata:
   name: rackhand
 rules:
   - apiGroups: [""]
-    resources: [nodes]
+    resources: [nodes, services, pods]
+    verbs: [get, list]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list]
+  - apiGroups: [traefik.io]
+    resources: [ingressroutes]
     verbs: [get, list]
   - apiGroups: [apps]
     resources: [deployments, statefulsets, daemonsets]
@@ -78,6 +84,8 @@ rules:
 `patch` is what a restart and a reconcile need; leave it out to look only. Outside the cluster, enter the API server's address and a token for a service account with the same role.
 
 A restart sets `kubectl.kubernetes.io/restartedAt` on the pod template and a reconcile sets `reconcile.fluxcd.io/requestedAt`, which is what kubectl and the flux CLI do. Flux ignores both, so neither fights what Git says.
+
+Home matches each service's address to the host names in the cluster's Ingresses and Traefik IngressRoutes, follows them to the Services and pods behind them, and shows on the tile how many pods are ready and which nodes they run on, such as "2/2 pods on node-1, node-2". A node with the same name or address as a device in the rack plan links the service to that device. A Service with no pods that forwards elsewhere (an ExternalName) shows where it goes. Without permission to read ingresses, services or pods, tiles just leave this out.
 
 On a Talos cluster the node list shows each node's Talos version, and the page warns when nodes run different versions, as they do partway through an upgrade.
 

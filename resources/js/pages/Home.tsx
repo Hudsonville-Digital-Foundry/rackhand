@@ -9,7 +9,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { ago } from '@/lib/format';
 import { grouped } from '@/lib/services';
 import { cn } from '@/lib/utils';
-import type { Device, Notice, Service } from '@/types';
+import type { Device, Fact, Notice, Service } from '@/types';
 
 interface Summary {
     services: number;
@@ -27,12 +27,14 @@ export default function Home({
     summary,
     checks_enabled,
     notices = [],
+    facts = {},
 }: {
     services: Service[];
     devices: Device[];
     summary: Summary;
     checks_enabled: boolean;
     notices?: Notice[];
+    facts?: Record<string, Fact[]>;
 }) {
     const [query, setQuery] = useState('');
     const [checking, setChecking] = useState(false);
@@ -151,7 +153,11 @@ export default function Home({
                                 <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4">
                                     {list.map((service) => (
                                         <li key={service.id}>
-                                            <Tile service={service} device={deviceName(service.device_id)} />
+                                            <Tile
+                                                service={service}
+                                                device={deviceName(service.device_id)}
+                                                facts={facts[service.id] ?? []}
+                                            />
                                         </li>
                                     ))}
                                 </ul>
@@ -237,7 +243,13 @@ function Notices({ notices }: { notices: Notice[] }) {
     );
 }
 
-function Tile({ service, device }: { service: Service; device?: string }) {
+const factDot: Record<Fact['level'], string> = {
+    ok: 'bg-success',
+    warning: 'bg-warning',
+    critical: 'bg-destructive',
+};
+
+function Tile({ service, device, facts }: { service: Service; device?: string; facts: Fact[] }) {
     const body = (
         <>
             <ServiceIcon icon={service.icon} name={service.name} />
@@ -249,6 +261,17 @@ function Tile({ service, device }: { service: Service; device?: string }) {
                 <span className="block truncate text-xs text-muted-foreground">
                     {service.description ?? device ?? service.url?.replace(/^https?:\/\//, '')}
                 </span>
+                {facts.map((fact, i) => (
+                    <span
+                        key={`${fact.module}-${i}`}
+                        data-slot="service-fact"
+                        data-level={fact.level}
+                        className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"
+                    >
+                        <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', factDot[fact.level])} />
+                        <span className="truncate">{fact.text}</span>
+                    </span>
+                ))}
             </span>
             {service.check_enabled && service.latency_ms !== null && service.status === 'up' && (
                 <span
