@@ -21,7 +21,7 @@ To bring your links over from Homepage, run the import inside the container: `do
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `APP_URL` | `http://localhost:8000` | The address people use. Links and OAuth for AI connections use it. |
-| `APP_KEY` | generated into the volume | Encrypts sessions and module keys. Set it yourself if the volume might not survive a redeploy. |
+| `APP_KEY` | generated into the volume | Encrypts sessions and module keys. Commands run with `docker exec` or `kubectl exec` use the saved key too. Set it yourself if the volume might not survive a redeploy. |
 | `DATABASE_URL` | `sqlite:storage/app/rackhand.sqlite` | A SQLite file, or `postgres://user:password@host/rackhand` for PostgreSQL. |
 | `TRUSTED_PROXIES` | empty | The reverse proxy's addresses or networks, so the app sees https. |
 | `RACKHAND_MCP_URL` | empty | A second address that serves only the AI connection endpoints. See [AI connections](ai.md). |
