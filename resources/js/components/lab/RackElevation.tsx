@@ -128,7 +128,7 @@ export default function RackElevation(props: Props) {
                                     className="group absolute flex items-center justify-center text-xs text-rack-foreground/0 transition-colors hover:bg-primary/10 hover:text-rack-foreground/90 focus-visible:bg-primary/15 focus-visible:text-rack-foreground focus-visible:outline-none"
                                     onClick={() => onAdd?.(u, face)}
                                 >
-                                    <span className="rounded-full border border-dashed border-current px-2.5 py-0.5">
+                                    <span className="rounded-full bg-background/85 px-2.5 py-0.5 text-foreground/80 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                                         Add at U{u}
                                     </span>
                                 </button>
@@ -148,7 +148,7 @@ export default function RackElevation(props: Props) {
                             <div
                                 aria-hidden
                                 className={cn(
-                                    'pointer-events-none absolute inset-x-0 z-20 rounded-[3px] border-2 border-dashed',
+                                    'pointer-events-none absolute inset-x-0 z-20 rounded-[3px] border-2',
                                     preview.ok
                                         ? 'border-success bg-success/15'
                                         : 'border-destructive bg-destructive/15',
@@ -217,9 +217,9 @@ function Mounted({
             style={{ top: y(top), height: device.height * U_MM * scale, width: W * scale }}
             className={cn(
                 'absolute left-0 z-10 outline-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.35)] transition-[filter,opacity]',
-                'hover:brightness-[1.04] focus-visible:ring-2 focus-visible:ring-primary',
+                'hover:brightness-[1.04] focus-visible:ring-2 focus-visible:ring-primary/50',
                 onMove && 'cursor-grab active:cursor-grabbing',
-                device.planned && 'opacity-60',
+                device.planned && 'opacity-70',
             )}
             data-slot="device"
             data-kind={device.kind}
@@ -237,16 +237,10 @@ function Mounted({
                 selectedPort={isSelected ? selectedPort : null}
                 onPort={onPort ? (port) => onPort(device, port) : undefined}
             />
-            {device.planned && (
-                <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 rounded-[3px] border-2 border-dashed border-primary/70"
-                />
-            )}
             {isSelected && (
                 <div
                     aria-hidden
-                    className="pointer-events-none absolute -inset-[3px] rounded-[5px] ring-2 ring-primary"
+                    className="pointer-events-none absolute -inset-[3px] rounded-[5px] ring-2 ring-primary/35 shadow-[0_0_0_5px] shadow-primary/10"
                 />
             )}
         </div>

@@ -418,7 +418,7 @@ function OffRails({
                 onDragLeave={() => setOver(false)}
                 onDrop={drop}
                 className={cn(
-                    'flex min-h-14 flex-wrap gap-2 rounded-md border border-dashed p-2 transition-colors',
+                    'flex min-h-14 flex-wrap gap-2 rounded-md border bg-muted/30 p-2 transition-colors',
                     over && 'border-primary bg-primary/5',
                 )}
             >
@@ -447,8 +447,9 @@ function OffRails({
                             onClick={() => onSelect(device)}
                             className={cn(
                                 'flex cursor-grab items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-left text-sm shadow-xs hover:border-primary active:cursor-grabbing',
-                                device.planned && 'border-dashed',
-                                selected === device.id && 'ring-2 ring-primary',
+                                device.planned && 'opacity-70',
+                                selected === device.id &&
+                                    'border-primary/50 ring-2 ring-primary/35 shadow-[0_0_0_5px] shadow-primary/10',
                             )}
                         >
                             <span className="font-medium">{device.name}</span>
