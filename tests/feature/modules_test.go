@@ -133,8 +133,8 @@ func TestAlertsListFiringAndSilence(t *testing.T) {
 				t.Errorf("alerts asked without silenced=false: %s", r.URL.RawQuery)
 			}
 			io.WriteString(w, `[
-				{"fingerprint":"aaa","labels":{"alertname":"DiskFilling","severity":"warning","instance":"snorlax"},"annotations":{"summary":"Pool data is 91% full"},"startsAt":"2026-12-13T10:00:00Z"},
-				{"fingerprint":"bbb","labels":{"alertname":"NodeDown","severity":"critical","instance":"lugia"},"annotations":{"summary":"lugia stopped answering"},"startsAt":"2026-12-13T11:00:00Z"}
+				{"fingerprint":"aaa","labels":{"alertname":"DiskFilling","severity":"warning","instance":"nas-1"},"annotations":{"summary":"Pool data is 91% full"},"startsAt":"2026-12-13T10:00:00Z"},
+				{"fingerprint":"bbb","labels":{"alertname":"NodeDown","severity":"critical","instance":"node-3"},"annotations":{"summary":"node-3 stopped answering"},"startsAt":"2026-12-13T11:00:00Z"}
 			]`)
 		case "/api/v2/silences":
 			var body map[string]any
@@ -154,7 +154,7 @@ func TestAlertsListFiringAndSilence(t *testing.T) {
 
 	page := tests.Page(c.ActingAs(user).Get("/alerts"), "Alerts/Index")
 	page.AssertSeeInOrder("NodeDown", "DiskFilling")
-	tests.Page(c.ActingAs(user).Get("/"), "Home").AssertSee("lugia stopped answering")
+	tests.Page(c.ActingAs(user).Get("/"), "Home").AssertSee("node-3 stopped answering")
 
 	c.ActingAs(user).From("/alerts").PostJSON("/alerts/silences", map[string]any{"fingerprint": "bbb", "duration": "4h"}).AssertRedirect("/alerts")
 	c.ActingAs(user).From("/alerts").PostJSON("/alerts/silences", map[string]any{"fingerprint": "zzz", "duration": "4h"}).AssertInvalid("fingerprint")

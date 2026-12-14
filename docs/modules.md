@@ -70,7 +70,7 @@ A restart sets `kubectl.kubernetes.io/restartedAt` on the pod template and a rec
 
 On a Talos cluster the node list shows each node's Talos version, and the page warns when nodes run different versions, as they do partway through an upgrade.
 
-Backups lists the CronJobs labelled `app.kubernetes.io/name=backup` (change the selector under **Modules**), named by their `homelab.mcnees.me/backup-tag` label when they have one. A backup is overdue when nothing has succeeded for 26 hours, or the hours you set.
+Backups lists the CronJobs labelled `app.kubernetes.io/name=backup` (change the selector under **Modules**), named by the label you set as **Name label** when they have it, or by the CronJob's name. A backup is overdue when nothing has succeeded for 26 hours, or the hours you set.
 
 ## Setting up Alerts
 
