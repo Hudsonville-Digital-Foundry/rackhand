@@ -1344,15 +1344,13 @@ function Port({
             {color &&
                 (planned ? (
                     <rect
-                        x={x + 0.8}
-                        y={y + 0.8}
-                        width={w - 1.6}
-                        height={h - 1.6}
-                        rx={1}
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={0.9}
-                        strokeDasharray="1.6 1"
+                        x={x + 0.9}
+                        y={y + 0.9}
+                        width={w - 1.8}
+                        height={h - 1.8}
+                        rx={1.2}
+                        fill={color}
+                        fillOpacity={0.45}
                     />
                 ) : (
                     <>

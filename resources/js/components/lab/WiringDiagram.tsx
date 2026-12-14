@@ -206,8 +206,8 @@ export default function WiringDiagram({
                                 key={device.id}
                                 className={cn(
                                     'relative z-20 overflow-hidden rounded-lg border bg-card shadow-sm transition-shadow',
-                                    selected === device.id && 'ring-2 ring-primary',
-                                    device.planned && 'border-dashed',
+                                    selected === device.id &&
+                                        'border-primary/50 ring-2 ring-primary/35 shadow-[0_0_0_5px] shadow-primary/10',
                                 )}
                                 onMouseEnter={() => setHover({ device: device.id })}
                                 onMouseLeave={() => setHover(null)}
@@ -223,6 +223,7 @@ export default function WiringDiagram({
                                         {device.position !== null
                                             ? unitRange(device.position, device.height)
                                             : kindLabel(device.kind)}
+                                        {device.planned && ', planned'}
                                     </span>
                                 </button>
                                 {rows.length === 0 ? (
