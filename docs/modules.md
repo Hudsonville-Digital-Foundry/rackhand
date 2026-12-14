@@ -11,6 +11,7 @@ A module connects Rackhand to one thing in the lab, such as Proxmox, TrueNAS or 
 | Kubernetes | Nodes with their readiness, roles, Talos and Kubernetes versions; every Deployment, StatefulSet and DaemonSet with its ready pods; and Flux Kustomizations and HelmReleases with whether they applied. Restart a workload, or ask Flux to reconcile now. Nodes that aren't ready, failed Flux objects and workloads with no ready pods show on Home. |
 | Backups | Each backup CronJob with when it last succeeded and how its latest run went, with run now. A failed or overdue backup shows on Home. Needs the Kubernetes module. |
 | Alerts | What's firing in Alertmanager, critical first, on its own page and on Home, with silences for an hour, 4 hours, a day or a week. |
+| Phone notifications | A push to your phone or computer when something on Home turns critical (a node, a backup, a firing alert, a service going down), and again when it clears. Warnings too if you want them. |
 
 The Talos API and following Flux rollouts are next; see the [roadmap](roadmap.md).
 
@@ -74,6 +75,15 @@ Backups lists the CronJobs labelled `app.kubernetes.io/name=backup` (change the 
 ## Setting up Alerts
 
 Enter Alertmanager's address, such as `http://alertmanager.monitoring.svc:9093` from inside a Kubernetes cluster. Alertmanager has no sign-in of its own, so keep it off the internet. A silence made from Rackhand matches the alert's exact labels, so other alerts with the same name keep firing, and Alertmanager shows who made it.
+
+## Setting up Phone notifications
+
+Install Rackhand as an app first. On an iPhone or iPad, open Rackhand in Safari, tap Share, then Add to Home Screen, and open it from the new icon: iOS only sends notifications to a Home Screen app. On Android, Chrome offers Install app from its menu; on a computer, Chrome and Edge show an install button in the address bar. Then turn the module on under Modules, open Notifications from the sidebar, and tap Turn on notifications on each device. Send a test to check it works.
+
+- Rackhand checks every 30 seconds for problems on Home. Each one sends once when it starts and once when it clears, after it has been gone for two checks in a row, so a module that answers slowly once doesn't send it twice. More than 3 at once arrive as one push that lists them.
+- Critical problems always send. Turn on **Send warnings too** for warnings, such as an overdue backup. Services going down send while Status checks is on, unless you turn on **Leave out services going down**.
+- Pushes go through Apple's, Google's, Mozilla's or Microsoft's push service, so Rackhand needs to reach the internet, and the page must be served over https. Each push is encrypted for the device it goes to; the push service can't read it.
+- Rackhand runs in the lab it watches, so when the whole lab is down it can't send anything. Keep an outside alert path, such as Pushover with Healthchecks or an uptime check, for that.
 
 ## Writing a module
 

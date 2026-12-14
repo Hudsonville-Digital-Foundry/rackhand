@@ -33,12 +33,14 @@ import (
 	"rackhand/handlers/singlesignonlinks"
 	"rackhand/handlers/sites"
 	"rackhand/handlers/themes"
+	"rackhand/handlers/webmanifest"
 	"rackhand/modules/checks"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/theme.css", themes.Show)
 	route.Get("/theme/assets/{path...}", themes.Asset)
+	route.Get("/manifest.webmanifest", webmanifest.Show)
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")

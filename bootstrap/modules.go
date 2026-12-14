@@ -8,6 +8,7 @@ import (
 	"rackhand/modules/backups"
 	"rackhand/modules/checks"
 	"rackhand/modules/kubernetes"
+	"rackhand/modules/notifications"
 	"rackhand/modules/proxmox"
 	"rackhand/modules/truenas"
 	"rackhand/modules/unifi"
@@ -24,5 +25,6 @@ func modules() []laravel.Package {
 		kubernetes.New(),
 		backups.New(),
 		alerts.New(),
+		notifications.New(),
 	)
 }
