@@ -45,7 +45,7 @@ func (*Module) Manifest() core.Manifest {
 
 func (*Module) Fields() []core.Field {
 	return []core.Field{
-		{Key: "url", Label: "API server", Kind: "url", Placeholder: "https://10.0.10.10:6443", Help: "Leave blank when Rackhand runs in the cluster; it uses its own service account."},
+		{Key: "url", Label: "API server", Kind: "url", Placeholder: "https://10.0.5.10:6443", Help: "Leave blank when Rackhand runs in the cluster; it uses its own service account."},
 		{Key: "token", Label: "Token", Secret: true, Help: "A service account token, only when Rackhand runs outside the cluster."},
 		{Key: "skip_tls_verify", Label: "Accept a certificate Rackhand can't check", Kind: "boolean"},
 	}

@@ -52,6 +52,7 @@ func (*Module) Manifest() core.Manifest {
 func (*Module) Fields() []core.Field {
 	return []core.Field{
 		{Key: "selector", Label: "Label selector", Placeholder: defaultSelector, Help: "Which CronJobs are backups. Leave blank for " + defaultSelector + "."},
+		{Key: "tag_label", Label: "Name label", Placeholder: "example.com/backup-tag", Help: "A label that gives each backup a short name. Leave blank to use the CronJob's name."},
 		{Key: "max_age_hours", Label: "Overdue after (hours)", Kind: "number", Placeholder: strconv.Itoa(defaultMaxAge), Help: "A backup that hasn't succeeded for this long shows on Home."},
 	}
 }
@@ -196,6 +197,7 @@ func Load(ctx context.Context) (List, error) {
 		return List{}, err
 	}
 	list := List{Selector: selector(settings), MaxAgeHours: hours, Backups: []Backup{}}
+	tagLabel := strings.TrimSpace(settings["tag_label"])
 
 	var crons kube.List[cronJob]
 	if err := c.Get(ctx, "/apis/batch/v1/cronjobs?labelSelector="+url.QueryEscape(list.Selector), &crons); err != nil {
@@ -224,7 +226,9 @@ func Load(ctx context.Context) (List, error) {
 		b := Backup{
 			Namespace: cron.Metadata.Namespace, Name: cron.Metadata.Name, Schedule: cron.Spec.Schedule, Suspended: cron.Spec.Suspend,
 			LastSuccess: cron.Status.LastSuccessfulTime, LastRun: cron.Status.LastScheduleTime,
-			Tag: cron.Metadata.Labels["homelab.mcnees.me/backup-tag"],
+		}
+		if tagLabel != "" {
+			b.Tag = cron.Metadata.Labels[tagLabel]
 		}
 		if b.Tag == "" {
 			b.Tag = cron.Metadata.Name

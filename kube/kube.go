@@ -66,7 +66,7 @@ func FromSettings(settings core.Settings) (*Client, error) {
 	}
 	u, err := url.Parse(address)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return nil, &actions.Problem{Field: "url", Message: "Enter the API server's address, such as https://10.0.10.10:6443."}
+		return nil, &actions.Problem{Field: "url", Message: "Enter the API server's address, such as https://10.0.5.10:6443."}
 	}
 	if token == "" {
 		return nil, &actions.Problem{Field: "token", Message: "Enter a service account token."}
