@@ -154,6 +154,8 @@ export interface ModuleStatus {
     fields: ModuleField[];
     values: Record<string, string>;
     saved: Record<string, boolean>;
+    /** The module's own page, if it has one. */
+    href?: string;
 }
 
 export interface AuditEvent {

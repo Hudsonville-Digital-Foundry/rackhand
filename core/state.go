@@ -52,6 +52,8 @@ type Status struct {
 	Fields  []Field           `json:"fields"`
 	Values  map[string]string `json:"values"`
 	Saved   map[string]bool   `json:"saved"`
+	// Href is the module's own page, if it has one.
+	Href string `json:"href,omitempty"`
 }
 
 func Statuses(ctx context.Context) ([]Status, error) {
@@ -64,6 +66,9 @@ func Statuses(ctx context.Context) ([]Status, error) {
 		status := Status{Manifest: module.Manifest(), Enabled: s.Enabled, Fields: module.Fields(), Values: map[string]string{}, Saved: map[string]bool{}}
 		if status.Fields == nil {
 			status.Fields = []Field{}
+		}
+		if nav := module.Navigation(); len(nav) > 0 {
+			status.Href = nav[0].Href
 		}
 		if s.Settings != nil {
 			for _, field := range status.Fields {

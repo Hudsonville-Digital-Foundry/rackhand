@@ -148,7 +148,7 @@ export default function Home({
                                 <h2 className="mb-3 font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">
                                     {group}
                                 </h2>
-                                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                                <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4">
                                     {list.map((service) => (
                                         <li key={service.id}>
                                             <Tile service={service} device={deviceName(service.device_id)} />
@@ -187,7 +187,9 @@ const noticeStyles: Record<Notice['level'], string> = {
 
 /** What the modules want you to know: an offline node, a firing alert. */
 function Notices({ notices }: { notices: Notice[] }) {
-    const shown = notices.slice(0, 6);
+    const [all, setAll] = useState(false);
+    // Phones show three, so the services stay near the top; bigger screens show six.
+    const shown = all ? notices : notices.slice(0, 6);
 
     return (
         <ul className="mb-6 space-y-2" aria-label="Needs attention">
@@ -204,7 +206,11 @@ function Notices({ notices }: { notices: Notice[] }) {
                         key={`${notice.module}-${i}`}
                         data-slot="notice"
                         data-level={notice.level}
-                        className={cn('rounded-lg border px-4 py-2.5 text-sm', noticeStyles[notice.level])}
+                        className={cn(
+                            'rounded-lg border px-4 py-2.5 text-sm',
+                            noticeStyles[notice.level],
+                            !all && i >= 3 && 'max-sm:hidden',
+                        )}
                     >
                         {notice.href ? (
                             <Link href={notice.href} className="block hover:underline">
@@ -216,8 +222,16 @@ function Notices({ notices }: { notices: Notice[] }) {
                     </li>
                 );
             })}
-            {notices.length > shown.length && (
-                <li className="px-1 text-xs text-muted-foreground">And {notices.length - shown.length} more.</li>
+            {!all && notices.length > 3 && (
+                <li className={cn(notices.length <= 6 && 'sm:hidden')}>
+                    <button
+                        type="button"
+                        className="px-1 text-xs text-primary hover:underline"
+                        onClick={() => setAll(true)}
+                    >
+                        Show all {notices.length}
+                    </button>
+                </li>
             )}
         </ul>
     );
@@ -227,7 +241,7 @@ function Tile({ service, device }: { service: Service; device?: string }) {
     const body = (
         <>
             <ServiceIcon icon={service.icon} name={service.name} />
-            <span className="min-w-0 flex-1">
+            <span className="w-full min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                     <span className="truncate font-medium">{service.name}</span>
                     {service.check_enabled && <StatusDot status={service.status} />}
@@ -238,7 +252,7 @@ function Tile({ service, device }: { service: Service; device?: string }) {
             </span>
             {service.check_enabled && service.latency_ms !== null && service.status === 'up' && (
                 <span
-                    className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                    className="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden"
                     title={`Checked ${ago(service.checked_at)}`}
                 >
                     {service.latency_ms} ms
@@ -247,7 +261,7 @@ function Tile({ service, device }: { service: Service; device?: string }) {
         </>
     );
     const className = cn(
-        'flex h-full items-center gap-3 rounded-lg border bg-card px-4 py-3 shadow-xs transition-[border-color,box-shadow]',
+        'flex h-full items-start gap-2 rounded-lg border bg-card p-3 shadow-xs transition-[border-color,box-shadow] max-sm:flex-col sm:items-center sm:gap-3 sm:px-4',
         service.status === 'down' && service.check_enabled && 'border-destructive/50',
     );
 

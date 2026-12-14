@@ -130,7 +130,7 @@ export default function Index({ network, problem }: { network: Network; problem:
                     className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                 >
                     {problem
-                        ? `Rackhand can't read UniFi: ${problem}. Check the address and API key under Modules.`
+                        ? `Rackhand can't read UniFi: ${problem.replace(/\.$/, '')}. Check the address and API key under Modules.`
                         : error}
                 </div>
             )}

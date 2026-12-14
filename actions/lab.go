@@ -555,7 +555,7 @@ func CreateCable(ctx context.Context, d CableDetails) (models.Cable, error) {
 	if err := model.Create(ctx, &cable); err != nil {
 		return cable, err
 	}
-	Audit(ctx, "cable.created", cableName(cable), nil)
+	Audit(ctx, "cable.created", cableName(ctx, cable), nil)
 	live.Changed(ctx, "added a cable")
 
 	return cable, nil
@@ -568,7 +568,7 @@ func UpdateCable(ctx context.Context, cable models.Cable, d CableDetails) (model
 	if err := model.Save(ctx, &cable); err != nil {
 		return cable, err
 	}
-	Audit(ctx, "cable.updated", cableName(cable), nil)
+	Audit(ctx, "cable.updated", cableName(ctx, cable), nil)
 	live.Changed(ctx, "updated a cable")
 
 	return cable, nil
@@ -578,7 +578,7 @@ func DeleteCable(ctx context.Context, cable models.Cable) error {
 	if err := model.Delete(ctx, &cable); err != nil {
 		return err
 	}
-	Audit(ctx, "cable.deleted", cableName(cable), nil)
+	Audit(ctx, "cable.deleted", cableName(ctx, cable), nil)
 	live.Changed(ctx, "removed a cable")
 
 	return nil
@@ -597,12 +597,25 @@ func Cables(ctx context.Context, siteID int64) ([]models.Cable, error) {
 	return q.OrderBy("id").Get(ctx)
 }
 
-func cableName(c models.Cable) string {
+// cableName names a cable in the audit log by its label, or by its two ends, such as
+// "gateway 10 to core-switch 25".
+func cableName(ctx context.Context, c models.Cable) string {
 	if c.Label != nil {
 		return *c.Label
 	}
+	end := func(id int64, port *string) string {
+		name := fmt.Sprintf("device %d", id)
+		if device, err := FindDevice(ctx, id); err == nil {
+			name = device.Name
+		}
+		if port != nil && *port != "" {
+			name += " " + *port
+		}
 
-	return fmt.Sprintf("device %d to device %d", c.FromDeviceID, c.ToDeviceID)
+		return name
+	}
+
+	return end(c.FromDeviceID, c.FromPort) + " to " + end(c.ToDeviceID, c.ToPort)
 }
 
 // found turns a missing row into ErrNotFound.

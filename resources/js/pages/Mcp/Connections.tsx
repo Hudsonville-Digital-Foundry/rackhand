@@ -1,7 +1,8 @@
 import { Form, router, usePage } from '@inertiajs/react';
 
-import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
+import { Badge, Button, Cell, Field, PageHeader, PageTabs, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { settingsTabs } from '@/lib/settings';
 
 interface Connection {
     id: number;
@@ -25,9 +26,10 @@ export default function Connections({
     return (
         <AppLayout title="AI connections">
             <PageHeader
-                title="AI connections"
+                title="Settings"
                 description="Connect Claude or another MCP client to check on the lab, plan racks, and make changes."
             />
+            <PageTabs label="Settings" tabs={settingsTabs} value="connections" />
             <div className="space-y-6">
                 <Panel title="MCP server address">
                     <code className="block rounded bg-muted px-3 py-2 text-sm">{public_endpoint || endpoint}</code>

@@ -11,11 +11,22 @@ export default function Index({ events }: { events: AuditEvent[] }) {
                 description="Who changed what, through the app or through Claude, newest first."
             />
             <Panel>
-                <Table headers={['When', 'Who', 'What', '']} hideOnPhones={[4]} empty="Nothing has changed yet.">
+                <Table
+                    headers={['What', 'Who', 'When', 'Details']}
+                    stack={false}
+                    hideOnPhones={[2, 3, 4]}
+                    empty="Nothing has changed yet."
+                >
                     {events.map((event) => (
                         <tr key={event.id}>
-                            <Cell className="text-sm whitespace-nowrap text-muted-foreground">
-                                {dateTime(event.created_at)}
+                            <Cell className="text-sm">
+                                <span className="font-medium break-words">{event.subject}</span>
+                                <span className="block font-mono text-xs text-muted-foreground">{event.action}</span>
+                                <span className="block text-xs text-muted-foreground sm:hidden">
+                                    {event.user_name}
+                                    {event.via === 'mcp' && ' through Claude'} · {dateTime(event.created_at)}
+                                    {event.details && <span className="block">{event.details}</span>}
+                                </span>
                             </Cell>
                             <Cell className="text-sm">
                                 {event.user_name}
@@ -25,9 +36,8 @@ export default function Index({ events }: { events: AuditEvent[] }) {
                                     </Badge>
                                 )}
                             </Cell>
-                            <Cell className="text-sm">
-                                <span className="font-mono text-xs">{event.action}</span>{' '}
-                                <span className="font-medium">{event.subject}</span>
+                            <Cell className="text-sm whitespace-nowrap text-muted-foreground">
+                                {dateTime(event.created_at)}
                             </Cell>
                             <Cell className="text-xs text-muted-foreground">{event.details}</Cell>
                         </tr>

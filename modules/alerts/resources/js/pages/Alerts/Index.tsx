@@ -58,7 +58,9 @@ export default function Index({ alerts, problem }: { alerts: Alert[]; problem: s
                     role="alert"
                     className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                 >
-                    {problem ? `Rackhand can't read Alertmanager: ${problem}. Check the address under Modules.` : error}
+                    {problem
+                        ? `Rackhand can't read Alertmanager: ${problem.replace(/\.$/, '')}. Check the address under Modules.`
+                        : error}
                 </div>
             )}
 

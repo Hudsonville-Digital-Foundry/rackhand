@@ -3,18 +3,26 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export const zooms = [0.6, 0.75, 0.9, 1, 1.15, 1.35, 1.6];
+export const zooms = [0.4, 0.5, 0.6, 0.75, 0.9, 1, 1.15, 1.35, 1.6];
+
+/** Phones keep their own zoom, starting small enough that a whole rack fits across the screen. */
+function zoomKey(): { key: string; start: number } {
+    const phone = window.matchMedia('(max-width: 639px)').matches;
+
+    return phone ? { key: 'rackhand.zoom.phone', start: 0.4 } : { key: 'rackhand.zoom', start: 1 };
+}
 
 /** The zoom, kept between visits. */
 export function useZoom(): [number, (next: number) => void] {
     const [zoom, setZoom] = useState(() => {
         if (typeof window === 'undefined') return 1;
-        const saved = Number(window.localStorage.getItem('rackhand.zoom'));
-        return zooms.includes(saved) ? saved : 1;
+        const { key, start } = zoomKey();
+        const saved = Number(window.localStorage.getItem(key));
+        return zooms.includes(saved) ? saved : start;
     });
     const set = (next: number) => {
         setZoom(next);
-        window.localStorage.setItem('rackhand.zoom', String(next));
+        window.localStorage.setItem(zoomKey().key, String(next));
     };
 
     return [zoom, set];

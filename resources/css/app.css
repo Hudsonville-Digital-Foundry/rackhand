@@ -327,3 +327,49 @@
     stroke: var(--primary);
     stroke-width: 1.6;
 }
+
+/*
+ * Tables with data-stack (the Table component sets it on tables of four or more columns) turn each
+ * row into a small card on phones. The Table marks each cell: the title (the first column shown on
+ * phones), the actions (a column with no header, beside the title), and fields, which read their
+ * header on the left and their value on the right.
+ */
+@media (width < 40rem) {
+    table[data-stack] > thead {
+        display: none;
+    }
+    table[data-stack] > tbody > tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: calc(var(--spacing) * 3);
+        padding-block: calc(var(--spacing) * 3);
+    }
+    table[data-stack] > tbody > tr > td {
+        grid-column: 1 / -1;
+        padding: calc(var(--spacing) * 0.5) 0;
+        text-align: right;
+    }
+    table[data-stack] > tbody > tr > td:empty {
+        display: none;
+    }
+    table[data-stack] > tbody > tr > td[data-stack='field']::before {
+        content: attr(data-label);
+        float: left;
+        margin-right: calc(var(--spacing) * 3);
+        font-size: var(--text-xs);
+        line-height: var(--text-sm--line-height);
+        color: var(--muted-foreground);
+    }
+    table[data-stack] > tbody > tr > td[data-stack='title'] {
+        grid-column: 1;
+        grid-row: 1;
+        text-align: left;
+        padding-bottom: calc(var(--spacing) * 1.5);
+    }
+    table[data-stack] > tbody > tr > td[data-stack='actions'] {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+        padding: 0;
+    }
+}
