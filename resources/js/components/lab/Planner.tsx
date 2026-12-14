@@ -1,15 +1,19 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Cable as CableIcon, Pencil, Plus } from 'lucide-react';
+import { Cable as CableIcon, Pencil, Plus, Printer } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 
-import { Badge, Button, Panel } from '@/components/ui';
+import { Badge, Button, buttonVariants, Checkbox, Panel } from '@/components/ui';
 import { kindLabel, unitRange } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Cable, Device, Face, LabOptions, Rack, Service, SharedProps, Site } from '@/types';
+import { cableColor, portKindLabels, portViews, type PortView } from '@/lib/wiring';
+import type { Cable, Device, Face, LabOptions, Port, Rack, Service, SharedProps, Site } from '@/types';
 
-import { CableDialog, DeviceDialog, devicePayload, RackDialog, type DevicePlacement } from './forms';
-import RackElevation, { rackTotals } from './RackElevation';
+import { CableDialog, DeviceDialog, devicePayload, PortDialog, RackDialog, type DevicePlacement } from './forms';
+import { panelWidth, PlateArt, PlateDefs, U_MM } from './plates';
+import RackElevation, { dragging, rackTotals } from './RackElevation';
 import StatusDot from './StatusDot';
+import WiringDiagram from './WiringDiagram';
+import { useZoom, Workspace, ZoomControl } from './Workspace';
 
 export type PlannerProps = {
     site: Site;
@@ -17,16 +21,19 @@ export type PlannerProps = {
     rack_id: number;
     devices: Device[];
     cables: Cable[];
+    ports: Port[];
     services: Service[];
     options: LabOptions;
 };
 
-type View = Face | 'both';
+type Sides = Face | 'both';
+type View = 'racks' | 'wiring';
 
 /**
- * The rack planner: racks drawn side by side, what's at the site but off the rails, and the
- * device someone picked with its services and cables. Click an empty unit to add a device there,
- * drag a device to another unit or rack to move it.
+ * The rack planner: racks drawn to scale on a surface that scrolls and zooms, the wiring between
+ * them, what's at the site but off the rails, and the device someone picked with its ports,
+ * services and cables. Click an empty unit to add a device, drag a device to move it, click a port
+ * to cable it.
  */
 export default function Planner({
     site,
@@ -34,23 +41,38 @@ export default function Planner({
     shown,
     devices,
     cables,
+    ports,
     services,
     options,
-    initialView = 'front',
-}: PlannerProps & { shown: Rack[]; initialView?: View }) {
+    initialSides = 'front',
+}: PlannerProps & { shown: Rack[]; initialSides?: Sides }) {
     const { sites = [] } = usePage<SharedProps>().props;
-    const [view, setView] = useState<View>(initialView);
+    const [view, setView] = useState<View>(() =>
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'wiring'
+            ? 'wiring'
+            : 'racks',
+    );
+    const [sides, setSides] = useState<Sides>(initialSides);
+    const [zoom, setZoom] = useZoom();
+    const [showFree, setShowFree] = useState(false);
     const [selectedId, setSelectedId] = useState<number | null>(null);
+    const [selectedPort, setSelectedPort] = useState<string | null>(null);
     const [deviceDialog, setDeviceDialog] = useState<{ device: Device | null; placement?: DevicePlacement } | null>(
         null,
     );
     const [rackDialog, setRackDialog] = useState<{ rack: Rack | null } | null>(null);
-    const [cableDialog, setCableDialog] = useState<{ cable: Cable | null; from?: number } | null>(null);
+    const [cableDialog, setCableDialog] = useState<{ cable: Cable | null; from?: number; port?: string } | null>(null);
+    const [portDialog, setPortDialog] = useState<{ port: Port | null; device: Device } | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const selected = devices.find((d) => d.id === selectedId) ?? null;
     const offRails = devices.filter(
         (d) => d.position === null && (d.rack_id === null || shown.some((r) => r.id === d.rack_id)),
     );
+
+    const select = (device: Device | null, port: string | null = null) => {
+        setSelectedId(device?.id ?? null);
+        setSelectedPort(port);
+    };
 
     const move = (deviceId: number, rack: Rack | null, top: number | null) => {
         const device = devices.find((d) => d.id === deviceId);
@@ -59,37 +81,68 @@ export default function Planner({
         setProblem(null);
         router.put(`/devices/${device.id}`, devicePayload(device, { rack_id: rack?.id ?? null, position }), {
             preserveScroll: true,
+            preserveState: true,
             onError: (errors) => setProblem(Object.values(errors)[0] ?? 'That move didn’t work.'),
         });
     };
 
-    const faces: Face[] = view === 'both' ? ['front', 'rear'] : [view];
+    const openPort = (device: Device, port: string) => {
+        select(device, port);
+        const cable = cables.find(
+            (c) =>
+                (c.from_device_id === device.id && c.from_port === port) ||
+                (c.to_device_id === device.id && c.to_port === port),
+        );
+        setCableDialog(cable ? { cable } : { cable: null, from: device.id, port });
+    };
+
+    const faces: Face[] = sides === 'both' ? ['front', 'rear'] : [sides];
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
+            <PlateDefs />
             <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-md border bg-card p-0.5" role="group" aria-label="Which side">
-                    {(['front', 'rear', 'both'] as View[]).map((v) => (
-                        <button
-                            key={v}
-                            type="button"
-                            aria-pressed={view === v}
-                            onClick={() => setView(v)}
-                            className={cn(
-                                'rounded px-3 py-1 text-sm transition-colors',
-                                view === v
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {{ front: 'Front', rear: 'Rear', both: 'Front and rear' }[v]}
-                        </button>
-                    ))}
-                </div>
-                <p className="text-sm text-muted-foreground max-md:hidden">
-                    Click an empty unit to add a device there. Drag a device to move it.
+                <Segmented
+                    label="What to show"
+                    value={view}
+                    onChange={setView}
+                    options={[
+                        ['racks', 'Racks'],
+                        ['wiring', 'Wiring'],
+                    ]}
+                />
+                {view === 'racks' ? (
+                    <Segmented
+                        label="Which side"
+                        value={sides}
+                        onChange={setSides}
+                        options={[
+                            ['front', 'Front'],
+                            ['rear', 'Rear'],
+                            ['both', 'Both'],
+                        ]}
+                    />
+                ) : (
+                    <label className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
+                        <Checkbox checked={showFree} onChange={(e) => setShowFree(e.target.checked)} />
+                        Show free ports
+                    </label>
+                )}
+                {view === 'racks' && <ZoomControl zoom={zoom} onZoom={setZoom} />}
+                <p className="text-sm text-muted-foreground max-lg:hidden">
+                    {view === 'racks'
+                        ? 'Click an empty unit to add, drag to move, click a port to cable it.'
+                        : 'Click a cable to edit it, or a free port to connect it.'}
                 </p>
                 <div className="ml-auto flex gap-2">
+                    {shown.length > 0 && (
+                        <Link
+                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                            href={shown.length === 1 ? `/racks/sheet?rack=${shown[0].id}` : '/racks/sheet'}
+                        >
+                            <Printer /> Print
+                        </Link>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => setDeviceDialog({ device: null })}>
                         <Plus /> Device
                     </Button>
@@ -105,8 +158,8 @@ export default function Planner({
                 </p>
             )}
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
-                <div className="min-w-0 space-y-6">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+                <div className="min-w-0 space-y-4">
                     {shown.length === 0 ? (
                         <Panel>
                             <div className="py-8 text-center">
@@ -120,82 +173,123 @@ export default function Planner({
                             </div>
                         </Panel>
                     ) : (
-                        <div className="-mx-4 flex gap-8 overflow-x-auto px-4 pb-2">
-                            {shown.map((rack) => {
-                                const totals = rackTotals(rack, devices);
-
-                                return (
-                                    <section key={rack.id} className="shrink-0" aria-label={rack.name}>
-                                        <header className="mb-2 flex items-start justify-between gap-3">
-                                            <div>
-                                                <h2 className="font-heading font-semibold">
-                                                    <Link href={`/racks/${rack.id}`} className="hover:underline">
-                                                        {rack.name}
-                                                    </Link>
-                                                </h2>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {totals.freeFront} of {rack.units}U free · {totals.watts} W
-                                                    {totals.plannedWatts > 0 && ` (+${totals.plannedWatts} W planned)`}
-                                                </p>
-                                            </div>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={`Edit ${rack.name}`}
-                                                onClick={() => setRackDialog({ rack })}
-                                            >
-                                                <Pencil />
-                                            </Button>
-                                        </header>
-                                        <div className="flex gap-4">
-                                            {faces.map((face) => (
-                                                <RackElevation
-                                                    key={face}
-                                                    rack={rack}
-                                                    devices={devices}
-                                                    services={services}
-                                                    face={face}
-                                                    selected={selectedId}
-                                                    onSelect={(device) => setSelectedId(device.id)}
-                                                    onAdd={(position, f) =>
-                                                        setDeviceDialog({
-                                                            device: null,
-                                                            placement: { rack_id: rack.id, position, face: f },
-                                                        })
-                                                    }
-                                                    onMove={(id, top) => move(id, rack, top)}
-                                                />
-                                            ))}
-                                        </div>
-                                    </section>
-                                );
-                            })}
-                        </div>
+                        <Workspace zoom={zoom} onZoom={setZoom} className="h-[calc(100dvh-15rem)] min-h-[30rem]">
+                            {view === 'racks' ? (
+                                <div className="inline-flex min-w-full items-start gap-16 p-8">
+                                    {shown.map((rack) => {
+                                        const totals = rackTotals(rack, devices);
+                                        return (
+                                            <section key={rack.id} className="shrink-0" aria-label={rack.name}>
+                                                <header
+                                                    className="mb-3 flex items-start justify-between gap-3 pl-7"
+                                                    data-no-pan
+                                                >
+                                                    <div>
+                                                        <h2 className="font-heading text-base font-semibold">
+                                                            <Link
+                                                                href={`/racks/${rack.id}`}
+                                                                className="hover:underline"
+                                                            >
+                                                                {rack.name}
+                                                            </Link>
+                                                        </h2>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {totals.freeFront} of {rack.units}U free · {totals.watts} W
+                                                            {totals.plannedWatts > 0 &&
+                                                                ` (+${totals.plannedWatts} W planned)`}
+                                                        </p>
+                                                    </div>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label={`Edit ${rack.name}`}
+                                                        onClick={() => setRackDialog({ rack })}
+                                                    >
+                                                        <Pencil />
+                                                    </Button>
+                                                </header>
+                                                <div className="flex gap-10">
+                                                    {faces.map((face) => (
+                                                        <RackElevation
+                                                            key={face}
+                                                            rack={rack}
+                                                            devices={devices}
+                                                            ports={ports}
+                                                            cables={cables}
+                                                            services={services}
+                                                            faceplates={options.faceplates}
+                                                            face={face}
+                                                            scale={zoom}
+                                                            selected={selectedId}
+                                                            selectedPort={selectedPort}
+                                                            onSelect={(device) => select(device)}
+                                                            onAdd={(position, f) =>
+                                                                setDeviceDialog({
+                                                                    device: null,
+                                                                    placement: { rack_id: rack.id, position, face: f },
+                                                                })
+                                                            }
+                                                            onMove={(id, top) => move(id, rack, top)}
+                                                            onPort={(device, port) => openPort(device, port.name)}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </section>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <WiringDiagram
+                                    racks={shown}
+                                    devices={devices}
+                                    ports={ports}
+                                    cables={cables}
+                                    showFree={showFree}
+                                    selected={selectedId}
+                                    onSelect={(device) => select(device)}
+                                    onCable={(cable) => setCableDialog({ cable })}
+                                    onConnect={(device, port) => openPort(device, port)}
+                                />
+                            )}
+                        </Workspace>
                     )}
 
                     <OffRails
                         devices={offRails}
                         racks={racks}
                         selected={selectedId}
-                        onSelect={(device) => setSelectedId(device.id)}
+                        onSelect={(device) => select(device)}
                         onDrop={(id) => move(id, null, null)}
                     />
                 </div>
 
-                <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
+                <aside className="space-y-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:self-start xl:overflow-y-auto">
                     {selected ? (
                         <DevicePanel
+                            key={selected.id}
                             device={selected}
                             racks={racks}
                             devices={devices}
+                            ports={ports}
                             cables={cables}
                             services={services}
+                            options={options}
+                            selectedPort={selectedPort}
                             onEdit={() => setDeviceDialog({ device: selected })}
-                            onCable={(cable) => setCableDialog({ cable, from: selected.id })}
-                            onClose={() => setSelectedId(null)}
+                            onPortEdit={(port) => setPortDialog({ port, device: selected })}
+                            onAddPorts={() => setPortDialog({ port: null, device: selected })}
+                            onOpenPort={(name) => openPort(selected, name)}
+                            onCable={(cable) => setCableDialog(cable ? { cable } : { cable: null, from: selected.id })}
+                            onClose={() => select(null)}
                         />
                     ) : (
-                        <SiteSummary racks={shown} devices={devices} cables={cables} services={services} />
+                        <SiteSummary
+                            racks={shown}
+                            devices={devices}
+                            cables={cables}
+                            ports={ports}
+                            services={services}
+                        />
                     )}
                 </aside>
             </div>
@@ -221,10 +315,55 @@ export default function Planner({
                 open={cableDialog !== null}
                 cable={cableDialog?.cable ?? null}
                 from={cableDialog?.from}
+                fromPort={cableDialog?.port}
                 devices={devices}
+                ports={ports}
+                cables={cables}
                 options={options}
                 onClose={() => setCableDialog(null)}
             />
+            {portDialog && (
+                <PortDialog
+                    open
+                    port={portDialog.port}
+                    device={portDialog.device}
+                    options={options}
+                    onClose={() => setPortDialog(null)}
+                />
+            )}
+        </div>
+    );
+}
+
+function Segmented<T extends string>({
+    label,
+    value,
+    options,
+    onChange,
+}: {
+    label: string;
+    value: T;
+    options: [T, string][];
+    onChange: (value: T) => void;
+}) {
+    return (
+        <div className="inline-flex rounded-md border bg-card p-0.5" role="group" aria-label={label}>
+            {options.map(([v, text]) => (
+                <button
+                    key={v}
+                    type="button"
+                    aria-pressed={value === v}
+                    onClick={() => onChange(v)}
+                    className={cn(
+                        'rounded px-3 py-1 text-sm transition-colors',
+                        value === v
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:text-foreground',
+                    )}
+                >
+                    {text}
+                </button>
+            ))}
         </div>
     );
 }
@@ -246,14 +385,15 @@ function OffRails({
     const drop = (event: DragEvent) => {
         event.preventDefault();
         setOver(false);
-        const id = Number(event.dataTransfer.getData('text/x-rackhand-device'));
+        const id = dragging.current?.id ?? Number(event.dataTransfer.getData('text/x-rackhand-device'));
+        dragging.current = null;
         if (id) onDrop(id);
     };
 
     return (
         <Panel
             title="Off the rails"
-            description="On a shelf, on the desk, or not placed yet. Drag a device here to take it out of its rack."
+            description="On a shelf, on the desk, or not placed yet. Drag a device here to take it out of its rack, or onto a rack to mount it."
         >
             <div
                 onDragOver={(event) => {
@@ -272,16 +412,23 @@ function OffRails({
                 )}
                 {devices.map((device) => {
                     const rack = racks.find((r) => r.id === device.rack_id);
-
                     return (
                         <button
                             key={device.id}
                             type="button"
                             draggable
                             onDragStart={(event) => {
+                                dragging.current = {
+                                    id: device.id,
+                                    height: device.height,
+                                    grab: device.height - 1,
+                                    face: device.face,
+                                    full_depth: device.full_depth,
+                                };
                                 event.dataTransfer.setData('text/x-rackhand-device', String(device.id));
                                 event.dataTransfer.effectAllowed = 'move';
                             }}
+                            onDragEnd={() => (dragging.current = null)}
                             onClick={() => onSelect(device)}
                             className={cn(
                                 'flex cursor-grab items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-left text-sm shadow-xs hover:border-primary active:cursor-grabbing',
@@ -291,7 +438,7 @@ function OffRails({
                         >
                             <span className="font-medium">{device.name}</span>
                             <span className="text-xs text-muted-foreground">
-                                {rack ? `in ${rack.name}` : kindLabel(device.kind)}
+                                {rack ? `in ${rack.name}` : kindLabel(device.kind)} · {device.height}U
                             </span>
                         </button>
                     );
@@ -305,31 +452,50 @@ function DevicePanel({
     device,
     racks,
     devices,
+    ports,
     cables,
     services,
+    options,
+    selectedPort,
     onEdit,
+    onPortEdit,
+    onAddPorts,
+    onOpenPort,
     onCable,
     onClose,
 }: {
     device: Device;
     racks: Rack[];
     devices: Device[];
+    ports: Port[];
     cables: Cable[];
     services: Service[];
+    options: LabOptions;
+    selectedPort: string | null;
     onEdit: () => void;
+    onPortEdit: (port: Port) => void;
+    onAddPorts: () => void;
+    onOpenPort: (name: string) => void;
     onCable: (cable: Cable | null) => void;
     onClose: () => void;
 }) {
+    const own = ports.filter((p) => p.device_id === device.id).sort((a, b) => a.position - b.position);
+    const [tab, setTab] = useState<'ports' | 'details'>('ports');
     const rack = racks.find((r) => r.id === device.rack_id);
     const runs = services.filter((s) => s.device_id === device.id);
     const links = cables.filter((c) => c.from_device_id === device.id || c.to_device_id === device.id);
-    const name = (id: number) => devices.find((d) => d.id === id)?.name ?? 'Unknown';
-    const used = links.length;
+    const plate = options.faceplates.find((f) => f.key === device.faceplate);
+    const views = portViews(device, ports, cables, plate);
+    const missing = plate ? plate.ports.filter((p) => !own.some((o) => o.name === p.name)).length : 0;
+    const W = panelWidth(rack?.width ?? '19');
+    const previewScale = 336 / W;
 
     return (
         <Panel
             title={device.name}
-            description={[kindLabel(device.kind), device.make, device.model].filter(Boolean).join(' · ')}
+            description={[plate?.label ?? kindLabel(device.kind), device.make, device.model]
+                .filter(Boolean)
+                .join(' · ')}
             actions={
                 <div className="flex gap-1">
                     <Button size="sm" variant="outline" onClick={onEdit}>
@@ -341,6 +507,196 @@ function DevicePanel({
                 </div>
             }
         >
+            <div className="space-y-1.5 rounded-lg bg-workspace p-2">
+                {(['front', 'rear'] as const).map((side) =>
+                    side === 'rear' && !device.full_depth && !views.some((v) => v.face === 'rear') ? null : (
+                        <div key={side}>
+                            <p className="mb-0.5 text-[10px] tracking-wide text-muted-foreground uppercase">{side}</p>
+                            <div style={{ height: device.height * U_MM * previewScale }}>
+                                <PlateArt
+                                    plate={device.faceplate}
+                                    kind={device.kind}
+                                    side={side}
+                                    W={W}
+                                    units={device.height}
+                                    scale={previewScale}
+                                    ports={views}
+                                    selectedPort={selectedPort}
+                                    onPort={(port: PortView) => onOpenPort(port.name)}
+                                />
+                            </div>
+                        </div>
+                    ),
+                )}
+            </div>
+
+            <div className="mt-4 flex gap-4 border-b text-sm" role="tablist">
+                {(['ports', 'details'] as const).map((t) => (
+                    <button
+                        key={t}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === t}
+                        onClick={() => setTab(t)}
+                        className={cn(
+                            '-mb-px border-b-2 px-1 pb-2',
+                            tab === t
+                                ? 'border-primary font-medium text-foreground'
+                                : 'border-transparent text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        {t === 'ports' ? `Ports (${own.length || device.ports})` : 'Details'}
+                    </button>
+                ))}
+            </div>
+
+            {tab === 'ports' ? (
+                <div className="mt-3 space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={onAddPorts}>
+                            <Plus /> Add ports
+                        </Button>
+                        {plate && missing > 0 && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    router.post(
+                                        `/devices/${device.id}/faceplate-ports`,
+                                        {},
+                                        { preserveScroll: true, preserveState: true },
+                                    )
+                                }
+                            >
+                                Add the faceplate's {missing} ports
+                            </Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => onCable(null)}>
+                            <CableIcon /> Cable
+                        </Button>
+                    </div>
+                    {own.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            No ports recorded. Add them to pick ports when cabling and to see them in the wiring
+                            diagram.
+                            {links.length > 0 &&
+                                ` ${links.length} ${links.length === 1 ? 'cable names' : 'cables name'} ports on it already.`}
+                        </p>
+                    ) : (
+                        (['front', 'rear'] as const).map((side) => {
+                            const list = own.filter((p) => p.face === side);
+                            if (list.length === 0) return null;
+                            return (
+                                <div key={side}>
+                                    <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        {side}
+                                    </h3>
+                                    <ul className="divide-y rounded-md border text-sm">
+                                        {list.map((port) => (
+                                            <PortRow
+                                                key={port.id}
+                                                port={port}
+                                                device={device}
+                                                devices={devices}
+                                                cables={cables}
+                                                picked={selectedPort === port.name}
+                                                onOpen={() => onOpenPort(port.name)}
+                                                onEdit={() => onPortEdit(port)}
+                                            />
+                                        ))}
+                                    </ul>
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+            ) : (
+                <Details device={device} rack={rack} runs={runs} links={links.length} />
+            )}
+        </Panel>
+    );
+}
+
+function PortRow({
+    port,
+    device,
+    devices,
+    cables,
+    picked,
+    onOpen,
+    onEdit,
+}: {
+    port: Port;
+    device: Device;
+    devices: Device[];
+    cables: Cable[];
+    picked: boolean;
+    onOpen: () => void;
+    onEdit: () => void;
+}) {
+    const cable = cables.find(
+        (c) =>
+            (c.from_device_id === device.id && c.from_port === port.name) ||
+            (c.to_device_id === device.id && c.to_port === port.name),
+    );
+    const outgoing = cable?.from_device_id === device.id;
+    const other = cable && devices.find((d) => d.id === (outgoing ? cable.to_device_id : cable.from_device_id));
+    const otherPort = cable && (outgoing ? cable.to_port : cable.from_port);
+
+    return (
+        <li className={cn('flex items-center gap-2 px-2.5 py-1.5', picked && 'bg-primary/10')}>
+            <span
+                aria-hidden
+                className={cn('size-2.5 shrink-0 rounded-full border', !cable && 'border-muted-foreground/40')}
+                style={cable ? { backgroundColor: cableColor(cable), borderColor: cableColor(cable) } : undefined}
+            />
+            <button
+                type="button"
+                onClick={onEdit}
+                className="w-16 shrink-0 truncate text-left font-mono text-xs hover:text-primary"
+                title="Edit port"
+            >
+                {port.name}
+            </button>
+            <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left hover:text-primary">
+                {other ? (
+                    <>
+                        {other.name}
+                        {otherPort && <span className="font-mono text-xs"> {otherPort}</span>}
+                        <span className="text-xs text-muted-foreground">
+                            {' '}
+                            · {kindLabel(cable!.kind)}
+                            {cable!.planned && ', planned'}
+                        </span>
+                    </>
+                ) : (
+                    <span className="text-muted-foreground">
+                        {portKindLabels[port.kind] ?? port.kind}
+                        {port.speed && ` ${port.speed}`}
+                        {port.poe && ' PoE'} · free
+                    </span>
+                )}
+            </button>
+            <button type="button" onClick={onOpen} className="shrink-0 text-xs text-primary hover:underline">
+                {cable ? 'Edit' : 'Connect'}
+            </button>
+        </li>
+    );
+}
+
+function Details({
+    device,
+    rack,
+    runs,
+    links,
+}: {
+    device: Device;
+    rack: Rack | undefined;
+    runs: Service[];
+    links: number;
+}) {
+    return (
+        <div className="mt-3">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">Where</dt>
                 <dd>
@@ -353,8 +709,8 @@ function DevicePanel({
                 </dd>
                 <dt className="text-muted-foreground">Power</dt>
                 <dd>{device.power_watts === null ? 'Not set' : `${device.power_watts} W`}</dd>
-                <dt className="text-muted-foreground">Ports</dt>
-                <dd>{device.ports > 0 ? `${used} of ${device.ports} cabled` : used > 0 ? `${used} cabled` : 'None'}</dd>
+                <dt className="text-muted-foreground">Cables</dt>
+                <dd>{links}</dd>
                 {device.address && (
                     <>
                         <dt className="text-muted-foreground">Address</dt>
@@ -397,49 +753,7 @@ function DevicePanel({
                     ))}
                 </ul>
             )}
-
-            <div className="mt-5 mb-2 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Cables</h3>
-                <Button size="sm" variant="ghost" onClick={() => onCable(null)}>
-                    <CableIcon /> Add
-                </Button>
-            </div>
-            {links.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No cables yet.</p>
-            ) : (
-                <ul className="divide-y text-sm">
-                    {links.map((cable) => {
-                        const outgoing = cable.from_device_id === device.id;
-                        const here = outgoing ? cable.from_port : cable.to_port;
-                        const there = outgoing ? cable.to_port : cable.from_port;
-                        const other = name(outgoing ? cable.to_device_id : cable.from_device_id);
-
-                        return (
-                            <li key={cable.id}>
-                                <button
-                                    type="button"
-                                    onClick={() => onCable(cable)}
-                                    className="flex w-full items-center gap-2 py-1.5 text-left hover:text-primary"
-                                >
-                                    <span className="font-mono text-xs">{here ?? '?'}</span>
-                                    <span aria-hidden className="text-muted-foreground">
-                                        to
-                                    </span>
-                                    <span className="min-w-0 flex-1 truncate">
-                                        {other}
-                                        {there && <span className="font-mono text-xs"> {there}</span>}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">
-                                        {kindLabel(cable.kind)}
-                                        {cable.planned && ', planned'}
-                                    </span>
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-        </Panel>
+        </div>
     );
 }
 
@@ -447,11 +761,13 @@ function SiteSummary({
     racks,
     devices,
     cables,
+    ports,
     services,
 }: {
     racks: Rack[];
     devices: Device[];
     cables: Cable[];
+    ports: Port[];
     services: Service[];
 }) {
     const totals = racks.map((rack) => ({ rack, ...rackTotals(rack, devices) }));
@@ -461,6 +777,9 @@ function SiteSummary({
         .filter((row) => row.count > 0)
         .sort((a, b) => b.count - a.count);
     const most = byDevice[0]?.count ?? 0;
+    const byKind = Object.entries(
+        cables.reduce<Record<string, number>>((all, c) => ({ ...all, [c.kind]: (all[c.kind] ?? 0) + 1 }), {}),
+    );
 
     return (
         <>
@@ -469,7 +788,7 @@ function SiteSummary({
                     <p className="text-sm text-muted-foreground">Add a rack to see its space and power.</p>
                 ) : (
                     <ul className="space-y-3 text-sm">
-                        {totals.map(({ rack, usedFront, watts, plannedWatts, ports }) => (
+                        {totals.map(({ rack, usedFront, watts, plannedWatts }) => (
                             <li key={rack.id}>
                                 <div className="flex justify-between gap-2">
                                     <span className="font-medium">{rack.name}</span>
@@ -491,9 +810,31 @@ function SiteSummary({
                                     />
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                    {watts} W now{plannedWatts > 0 && `, ${watts + plannedWatts} W with planned`} ·{' '}
-                                    {ports} ports
+                                    {watts} W now{plannedWatts > 0 && `, ${watts + plannedWatts} W with planned`}
                                 </p>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Panel>
+            <Panel title="Wiring">
+                <p className="text-sm text-muted-foreground">
+                    {cables.length} {cables.length === 1 ? 'cable' : 'cables'} ({cables.filter((c) => c.planned).length}{' '}
+                    planned) across {ports.length} recorded ports.{' '}
+                    <Link href="/cables" className="text-primary hover:underline">
+                        See every cable
+                    </Link>
+                </p>
+                {byKind.length > 0 && (
+                    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                        {byKind.map(([kind, count]) => (
+                            <li key={kind} className="flex items-center gap-1.5">
+                                <span
+                                    aria-hidden
+                                    className="h-0.5 w-4 rounded-full"
+                                    style={{ background: cableColor({ kind, color: null }) }}
+                                />
+                                {kindLabel(kind)} {count}
                             </li>
                         ))}
                     </ul>
@@ -520,15 +861,6 @@ function SiteSummary({
                         ))}
                     </ul>
                 )}
-            </Panel>
-            <Panel title="Cabling">
-                <p className="text-sm text-muted-foreground">
-                    {cables.length} {cables.length === 1 ? 'cable' : 'cables'}, {cables.filter((c) => c.planned).length}{' '}
-                    planned.{' '}
-                    <Link href="/cables" className="text-primary hover:underline">
-                        See every cable
-                    </Link>
-                </p>
             </Panel>
         </>
     );

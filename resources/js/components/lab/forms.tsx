@@ -3,7 +3,11 @@ import { useEffect, useId, useState } from 'react';
 import { Button, Checkbox, Dialog, Field, Input, Select, Textarea } from '@/components/ui';
 import { blankNull, kindLabel, numberOrNull } from '@/lib/format';
 import { useSend } from '@/lib/send';
-import type { Cable, Device, Face, LabOptions, Rack, Service, Site, Width } from '@/types';
+import { cn } from '@/lib/utils';
+import { cableKindFor, portKindLabels } from '@/lib/wiring';
+import type { Cable, Device, Face, Faceplate, LabOptions, Port, Rack, Service, Site, Width } from '@/types';
+
+import { panelWidth, PlateArt } from './plates';
 
 import RemoveButton from './RemoveButton';
 
@@ -265,6 +269,7 @@ export function devicePayload(device: Device, change: Partial<Device> = {}) {
         full_depth: d.full_depth,
         power_watts: d.power_watts,
         ports: d.ports,
+        faceplate: d.faceplate,
         address: d.address,
         planned: d.planned,
         notes: d.notes,
@@ -285,13 +290,14 @@ export function DeviceDialog({
     placement?: DevicePlacement;
     siteId: number;
     racks: Rack[];
-    options: Pick<LabOptions, 'kinds' | 'faces'>;
+    options: Pick<LabOptions, 'kinds' | 'faces' | 'faceplates'>;
     open: boolean;
     onClose: () => void;
 }) {
     const id = useId();
     const { errors, processing, send, reset } = useSend();
     const blank = {
+        faceplate: '',
         rack_id: '',
         name: '',
         kind: 'server',
@@ -314,6 +320,7 @@ export function DeviceDialog({
         reset();
         if (device) {
             setDraft({
+                faceplate: text(device.faceplate),
                 rack_id: num(device.rack_id),
                 name: device.name,
                 kind: device.kind,
@@ -356,6 +363,7 @@ export function DeviceDialog({
         full_depth: draft.full_depth,
         power_watts: numberOrNull(draft.power_watts),
         ports: numberOrNull(draft.ports) ?? 0,
+        faceplate: blankNull(draft.faceplate),
         address: blankNull(draft.address),
         planned: draft.planned,
         notes: blankNull(draft.notes),
@@ -386,6 +394,24 @@ export function DeviceDialog({
                     else send('post', '/devices', payload, onClose);
                 }}
             >
+                <FaceplatePicker
+                    faceplates={options.faceplates}
+                    value={draft.faceplate}
+                    error={errors.faceplate}
+                    onChange={(plate) =>
+                        set(
+                            plate
+                                ? {
+                                      faceplate: plate.key,
+                                      kind: plate.kind,
+                                      height: String(plate.height),
+                                      full_depth: plate.full_depth,
+                                      ports: device ? draft.ports : String(plate.ports.length),
+                                  }
+                                : { faceplate: '' },
+                        )
+                    }
+                />
                 <div className="grid items-start gap-3 sm:grid-cols-2">
                     <Field label="Name" error={errors.name}>
                         <Input
@@ -487,7 +513,11 @@ export function DeviceDialog({
                             onChange={(e) => set({ power_watts: e.target.value })}
                         />
                     </Field>
-                    <Field label="Network ports" error={errors.ports}>
+                    <Field
+                        label="Ports"
+                        hint={device && device.ports > 0 && draft.faceplate ? 'Change them under Ports.' : undefined}
+                        error={errors.ports}
+                    >
                         <Input
                             type="number"
                             min={0}
@@ -520,7 +550,10 @@ export function DeviceDialog({
 export function CableDialog({
     cable,
     from,
+    fromPort,
     devices,
+    ports = [],
+    cables = [],
     options,
     open,
     onClose,
@@ -528,7 +561,13 @@ export function CableDialog({
     cable: Cable | null;
     /** The device a new cable starts at. */
     from?: number;
+    /** The port on it, when someone clicked one. */
+    fromPort?: string;
     devices: Device[];
+    /** Recorded ports, so ends are picked from a list on devices that have them. */
+    ports?: Port[];
+    /** Every cable, to show which ports are taken. */
+    cables?: Cable[];
     options: Pick<LabOptions, 'cable_kinds'>;
     open: boolean;
     onClose: () => void;
@@ -564,10 +603,15 @@ export function CableDialog({
                       label: text(cable.label),
                       planned: cable.planned,
                   }
-                : { ...blank, from_device_id: num(from) },
+                : {
+                      ...blank,
+                      from_device_id: num(from),
+                      from_port: fromPort ?? '',
+                      kind: cableKindFor(ports.find((p) => p.device_id === from && p.name === fromPort)?.kind),
+                  },
         );
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, cable, from]);
+    }, [open, cable, from, fromPort]);
 
     const set = (change: Partial<typeof draft>) => setDraft({ ...draft, ...change });
     const payload = {
@@ -622,20 +666,30 @@ export function CableDialog({
                         {deviceSelect(draft.from_device_id, (value) => set({ from_device_id: value }))}
                     </Field>
                     <Field label="Port" error={errors.from_port}>
-                        <Input
+                        <PortInput
+                            device={numberOrNull(draft.from_device_id)}
                             value={draft.from_port}
                             placeholder="eno1"
-                            onChange={(e) => set({ from_port: e.target.value })}
+                            ports={ports}
+                            cables={cables}
+                            cable={cable}
+                            devices={devices}
+                            onChange={(value) => set({ from_port: value })}
                         />
                     </Field>
                     <Field label="To" error={errors.to_device_id}>
                         {deviceSelect(draft.to_device_id, (value) => set({ to_device_id: value }))}
                     </Field>
                     <Field label="Port" error={errors.to_port}>
-                        <Input
+                        <PortInput
+                            device={numberOrNull(draft.to_device_id)}
                             value={draft.to_port}
                             placeholder="7"
-                            onChange={(e) => set({ to_port: e.target.value })}
+                            ports={ports}
+                            cables={cables}
+                            cable={cable}
+                            devices={devices}
+                            onChange={(value) => set({ to_port: value })}
                         />
                     </Field>
                 </div>
@@ -653,8 +707,14 @@ export function CableDialog({
                         <Input
                             value={draft.color}
                             placeholder="blue"
+                            list={`${id}-colors`}
                             onChange={(e) => set({ color: e.target.value })}
                         />
+                        <datalist id={`${id}-colors`}>
+                            {cableColors.map((color) => (
+                                <option key={color} value={color} />
+                            ))}
+                        </datalist>
                     </Field>
                     <Field label="Length (cm)" hint="Optional" error={errors.length_cm}>
                         <Input
@@ -672,6 +732,360 @@ export function CableDialog({
                     <Checkbox checked={draft.planned} onChange={(e) => set({ planned: e.target.checked })} />
                     Planned (not run yet)
                 </label>
+            </form>
+        </Dialog>
+    );
+}
+
+const cableColors = ['blue', 'yellow', 'green', 'red', 'orange', 'purple', 'white', 'grey', 'black', 'pink'];
+
+/** A port: picked from the device's recorded ports, or typed for a device without any. */
+function PortInput({
+    device,
+    value,
+    placeholder,
+    ports,
+    cables,
+    cable,
+    devices,
+    onChange,
+}: {
+    device: number | null;
+    value: string;
+    placeholder: string;
+    ports: Port[];
+    cables: Cable[];
+    cable: Cable | null;
+    devices: Device[];
+    onChange: (value: string) => void;
+}) {
+    const own = ports.filter((p) => p.device_id === device).sort((a, b) => a.position - b.position);
+    if (own.length === 0) {
+        return <Input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+    }
+    const name = (id: number) => devices.find((d) => d.id === id)?.name ?? 'another device';
+    const takenBy = (port: string) =>
+        cables.find(
+            (c) =>
+                c.id !== cable?.id &&
+                ((c.from_device_id === device && c.from_port === port) ||
+                    (c.to_device_id === device && c.to_port === port)),
+        );
+
+    return (
+        <Select value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="">No port</option>
+            {own.map((port) => {
+                const other = takenBy(port.name);
+                const there = other && (other.from_device_id === device ? other.to_device_id : other.from_device_id);
+                return (
+                    <option key={port.id} value={port.name} disabled={Boolean(other)}>
+                        {port.name} · {portKindLabels[port.kind] ?? port.kind}
+                        {other ? ` (to ${name(there!)})` : ''}
+                    </option>
+                );
+            })}
+        </Select>
+    );
+}
+
+/* Faceplates */
+
+/** Picks how a device is drawn, from a grid of faceplates in groups. */
+export function FaceplatePicker({
+    faceplates,
+    value,
+    error,
+    onChange,
+}: {
+    faceplates: Faceplate[];
+    value: string;
+    error?: string;
+    onChange: (plate: Faceplate | null) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const current = faceplates.find((f) => f.key === value);
+    const groups = [...new Set(faceplates.map((f) => f.group))];
+
+    return (
+        <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+                <div className="w-52 shrink-0 overflow-hidden rounded-md border bg-workspace p-1.5">
+                    {current ? (
+                        <FaceplatePreview plate={current} width={193} />
+                    ) : (
+                        <div className="flex h-5 items-center justify-center text-xs text-muted-foreground">
+                            Drawn by kind
+                        </div>
+                    )}
+                </div>
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{current?.label ?? 'No faceplate'}</p>
+                    <p className="text-xs text-muted-foreground">
+                        {current
+                            ? `${current.height}U, comes with ${current.ports.length} ports`
+                            : 'Pick one to draw it with its ports.'}
+                    </p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setOpen(!open)} aria-expanded={open}>
+                    {open ? 'Close' : 'Choose faceplate'}
+                </Button>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            {open && (
+                <div className="max-h-96 space-y-4 overflow-y-auto rounded-lg border bg-muted/30 p-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onChange(null);
+                            setOpen(false);
+                        }}
+                        className={cn('text-sm text-primary hover:underline', !value && 'font-semibold')}
+                    >
+                        No faceplate, draw it by kind
+                    </button>
+                    {groups.map((group) => (
+                        <div key={group}>
+                            <h4 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                {group}
+                            </h4>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                {faceplates
+                                    .filter((f) => f.group === group)
+                                    .map((plate) => (
+                                        <button
+                                            key={plate.key}
+                                            type="button"
+                                            aria-pressed={plate.key === value}
+                                            onClick={() => {
+                                                onChange(plate);
+                                                setOpen(false);
+                                            }}
+                                            className={cn(
+                                                'rounded-md border bg-card p-2 text-left transition-colors hover:border-primary',
+                                                plate.key === value && 'border-primary ring-2 ring-primary/30',
+                                            )}
+                                        >
+                                            <div className="rounded bg-workspace p-1">
+                                                <FaceplatePreview plate={plate} width={250} />
+                                            </div>
+                                            <span className="mt-1.5 block text-xs font-medium">{plate.label}</span>
+                                        </button>
+                                    ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** A faceplate drawn small, with the ports it comes with. */
+export function FaceplatePreview({ plate, width }: { plate: Faceplate; width: number }) {
+    const W = panelWidth('19');
+    const scale = width / W;
+
+    return (
+        <div style={{ maxWidth: width, aspectRatio: `${W} / ${plate.height * 44.45}` }} className="mx-auto w-full">
+            <PlateArt
+                plate={plate.key}
+                kind={plate.kind}
+                side="front"
+                W={W}
+                units={plate.height}
+                scale={scale}
+                ports={plate.ports.map((p) => ({ ...p, cable: null, standIn: true }))}
+            />
+        </div>
+    );
+}
+
+/* Ports */
+
+export function PortDialog({
+    port,
+    device,
+    open,
+    onClose,
+    options,
+}: {
+    /** The port to edit, or null to add ports. */
+    port: Port | null;
+    device: Device;
+    open: boolean;
+    onClose: () => void;
+    options: Pick<LabOptions, 'port_kinds' | 'faces'>;
+}) {
+    const id = useId();
+    const { errors, processing, send, reset } = useSend();
+    const blank = {
+        many: false,
+        name: '',
+        prefix: '',
+        start: '1',
+        count: '4',
+        kind: 'rj45',
+        face: 'front' as Face,
+        speed: '',
+        poe: false,
+        notes: '',
+    };
+    const [draft, setDraft] = useState(blank);
+
+    useEffect(() => {
+        if (!open) return;
+        reset();
+        setDraft(
+            port
+                ? {
+                      ...blank,
+                      name: port.name,
+                      kind: port.kind,
+                      face: port.face,
+                      speed: text(port.speed),
+                      poe: port.poe,
+                      notes: text(port.notes),
+                  }
+                : blank,
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, port]);
+
+    const set = (change: Partial<typeof draft>) => setDraft({ ...draft, ...change });
+    const start = numberOrNull(draft.start) ?? 1;
+    const count = Math.max(1, numberOrNull(draft.count) ?? 1);
+    const payload = {
+        device_id: device.id,
+        name: draft.many ? '' : draft.name,
+        kind: draft.kind,
+        face: draft.face,
+        speed: blankNull(draft.speed),
+        poe: draft.poe,
+        notes: blankNull(draft.notes),
+        count: draft.many ? count : 0,
+        prefix: draft.prefix,
+        start,
+    };
+
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title={port ? `Port ${port.name} on ${device.name}` : `Add ports to ${device.name}`}
+            className="sm:max-w-lg"
+            footer={
+                <Footer
+                    formId={id}
+                    processing={processing}
+                    editing={Boolean(port)}
+                    onClose={onClose}
+                    onRemove={() => port && send('delete', `/ports/${port.id}`, {}, onClose)}
+                />
+            }
+        >
+            <form
+                id={id}
+                className="space-y-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (port) send('put', `/ports/${port.id}`, payload, onClose);
+                    else send('post', '/ports', payload, onClose);
+                }}
+            >
+                {!port && (
+                    <div className="inline-flex rounded-md border bg-card p-0.5" role="group" aria-label="How many">
+                        {[false, true].map((many) => (
+                            <button
+                                key={String(many)}
+                                type="button"
+                                aria-pressed={draft.many === many}
+                                onClick={() => set({ many })}
+                                className={cn(
+                                    'rounded px-3 py-1 text-sm',
+                                    draft.many === many
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                {many ? 'A numbered run' : 'One port'}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {draft.many ? (
+                    <div className="grid items-start gap-3 sm:grid-cols-3">
+                        <Field label="Before the number" hint="Such as eth, or blank." error={errors.prefix}>
+                            <Input
+                                value={draft.prefix}
+                                placeholder="eth"
+                                onChange={(e) => set({ prefix: e.target.value })}
+                            />
+                        </Field>
+                        <Field label="First number" error={errors.start}>
+                            <Input
+                                type="number"
+                                min={0}
+                                value={draft.start}
+                                onChange={(e) => set({ start: e.target.value })}
+                            />
+                        </Field>
+                        <Field label="How many" error={errors.count}>
+                            <Input
+                                type="number"
+                                min={1}
+                                max={128}
+                                value={draft.count}
+                                onChange={(e) => set({ count: e.target.value })}
+                            />
+                        </Field>
+                        <p className="text-sm text-muted-foreground sm:col-span-3">
+                            Adds {draft.prefix}
+                            {start} to {draft.prefix}
+                            {start + count - 1}. Names {device.name} already has are left out.
+                        </p>
+                    </div>
+                ) : (
+                    <Field
+                        label="Name"
+                        hint="As it's printed on the device, such as 1, eth0 or PSU 1."
+                        error={errors.name}
+                    >
+                        <Input value={draft.name} autoFocus onChange={(e) => set({ name: e.target.value })} />
+                    </Field>
+                )}
+                <div className="grid items-start gap-3 sm:grid-cols-3">
+                    <Field label="Kind" error={errors.kind}>
+                        <Select value={draft.kind} onChange={(e) => set({ kind: e.target.value })}>
+                            {options.port_kinds.map((kind) => (
+                                <option key={kind} value={kind}>
+                                    {portKindLabels[kind] ?? kind}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                    <Field label="Side" error={errors.face}>
+                        <Select value={draft.face} onChange={(e) => set({ face: e.target.value as Face })}>
+                            {options.faces.map((face) => (
+                                <option key={face} value={face}>
+                                    {face === 'front' ? 'Front' : 'Rear'}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                    <Field label="Speed" hint="Optional" error={errors.speed}>
+                        <Input value={draft.speed} placeholder="1G" onChange={(e) => set({ speed: e.target.value })} />
+                    </Field>
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={draft.poe} onChange={(e) => set({ poe: e.target.checked })} />
+                    Gives power over Ethernet (PoE)
+                </label>
+                {!draft.many && (
+                    <Field label="Notes" hint="Optional, such as a VLAN." error={errors.notes}>
+                        <Input value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+                    </Field>
+                )}
             </form>
         </Dialog>
     );

@@ -57,9 +57,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	ports, err := actions.Ports(r, site.ID, 0)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Cables/Index", live.Page(inertia.Props{
-		"site": site, "devices": devices, "cables": cables, "options": map[string]any{"cable_kinds": actions.CableKinds},
+		"site": site, "devices": devices, "cables": cables, "ports": ports, "options": map[string]any{"cable_kinds": actions.CableKinds},
 	}))
 }
 

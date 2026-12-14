@@ -1,176 +1,315 @@
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 
-import { kindLabel, unitRange } from '@/lib/format';
+import { unitRange } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Device, Face, Rack, Service } from '@/types';
+import { portViews, type PortView } from '@/lib/wiring';
+import type { Cable, Device, Face, Faceplate, Port, Rack, Service } from '@/types';
 
-import Faceplate from './Faceplate';
+import { panelWidth, PlateArt, U_MM } from './plates';
 import StatusDot from './StatusDot';
 
-/** Rows in rem for one rack unit. A real unit is 44.45 mm; this keeps a 42U rack on one screen. */
-const UNIT = 1.375;
-
-/** A 10-inch rack is drawn a little over half as wide as a 19-inch one, as it is. */
-const widths = { '19': 'w-[19rem]', '10': 'w-[11rem]' } as const;
+/** The device being dragged, shared by every rack and the off-the-rails tray. */
+export const dragging: {
+    current: { id: number; height: number; grab: number; face: Face; full_depth: boolean } | null;
+} = {
+    current: null,
+};
 
 type Props = {
     rack: Rack;
     devices: Device[];
+    ports: Port[];
+    cables: Cable[];
     services: Service[];
+    faceplates: Faceplate[];
     face: Face;
+    /** Pixels per millimeter. */
+    scale: number;
     selected?: number | null;
+    selectedPort?: string | null;
     onSelect?: (device: Device) => void;
     /** Someone clicked an empty unit, to put something there. */
     onAdd?: (position: number, face: Face) => void;
-    /** Someone dropped a device on a unit: it should end with its top unit there. */
+    /** Someone dropped a device: it should end with its top unit there. */
     onMove?: (deviceId: number, top: number) => void;
+    onPort?: (device: Device, port: PortView) => void;
+    /** Drawn for paper: no buttons in the empty units. */
+    printing?: boolean;
 };
 
 /**
- * A rack drawn unit by unit from the top, U1 at the bottom, the way it's labelled on the rails.
+ * A rack drawn to scale, unit by unit from the top, U1 at the bottom the way the rails are labelled.
  * From the front you see what's mounted on the front and anything full depth; from the rear, what's
- * on the rear and the back of anything full depth.
+ * on the rear and the back of anything full depth. Names sit beside the rack, clear of the faceplates.
  */
-export default function RackElevation({ rack, devices, services, face, selected, onSelect, onAdd, onMove }: Props) {
-    const [over, setOver] = useState<number | null>(null);
+export default function RackElevation(props: Props) {
+    const { rack, devices, face, scale, selected, onSelect, onAdd, onMove } = props;
+    const body = useRef<HTMLDivElement>(null);
+    const [preview, setPreview] = useState<{ top: number; height: number; ok: boolean } | null>(null);
+    const unit = U_MM * scale;
+    const W = panelWidth(rack.width);
+    const E = W > 300 ? 16 : 10;
     const mounted = devices.filter((d) => d.rack_id === rack.id && d.position !== null);
     const seen = mounted.filter((d) => d.face === face || d.full_depth);
     const taken = new Set<number>();
     seen.forEach((d) => {
         for (let u = d.position!; u < d.position! + d.height; u++) taken.add(u);
     });
-    const units = Array.from({ length: rack.units }, (_, i) => rack.units - i);
-    const row = (top: number) => rack.units - top + 1;
+    const free = Array.from({ length: rack.units }, (_, i) => rack.units - i).filter((u) => !taken.has(u));
+    const y = (top: number) => (rack.units - top) * unit;
 
-    const drop = (event: DragEvent, unit: number) => {
+    const unitAt = (clientY: number) => {
+        const box = body.current!.getBoundingClientRect();
+        const fromTop = Math.floor((clientY - box.top) / unit);
+
+        return rack.units - Math.min(rack.units - 1, Math.max(0, fromTop));
+    };
+
+    const fitsAt = (top: number) => {
+        const drag = dragging.current!;
+        const bottom = top - drag.height + 1;
+        if (bottom < 1 || top > rack.units) return false;
+
+        return !mounted.some((other) => {
+            if (other.id === drag.id) return false;
+            const sameSpace = drag.full_depth || other.full_depth || drag.face === other.face;
+            return sameSpace && bottom <= other.position! + other.height - 1 && other.position! <= top;
+        });
+    };
+
+    const over = (event: DragEvent) => {
+        if (!onMove || !dragging.current) return;
         event.preventDefault();
-        setOver(null);
-        const id = Number(event.dataTransfer.getData('text/x-rackhand-device'));
-        if (id && onMove) onMove(id, unit);
+        event.dataTransfer.dropEffect = 'move';
+        const top = Math.min(rack.units, unitAt(event.clientY) + dragging.current.grab);
+        setPreview({ top, height: dragging.current.height, ok: fitsAt(top) });
+    };
+
+    const drop = (event: DragEvent) => {
+        event.preventDefault();
+        setPreview(null);
+        if (!onMove || !dragging.current) return;
+        const top = Math.min(rack.units, unitAt(event.clientY) + dragging.current.grab);
+        onMove(dragging.current.id, top);
+        dragging.current = null;
     };
 
     return (
-        <figure className="shrink-0" data-slot="rack">
-            <div
-                className={cn(
-                    'relative grid grid-cols-[1.75rem_1fr_1.75rem] rounded-md border-2 border-rack bg-rack p-1 text-rack-foreground',
-                )}
-            >
-                <Rail units={units} />
+        <figure className="shrink-0 select-none" data-slot="rack" data-face={face}>
+            <div className="flex items-stretch">
+                <Numbers units={rack.units} unit={unit} offset={10 * scale} />
                 <div
-                    className={cn('relative grid bg-rack-slot', widths[rack.width])}
-                    style={{ gridTemplateRows: `repeat(${rack.units}, ${UNIT}rem)` }}
+                    className="rounded-[6px] bg-rack shadow-lg shadow-black/15 ring-1 ring-black/10 dark:ring-white/10"
+                    style={{
+                        paddingTop: 10 * scale,
+                        paddingBottom: 10 * scale,
+                        paddingLeft: 7 * scale,
+                        paddingRight: 7 * scale,
+                    }}
                 >
-                    {units
-                        .filter((u) => !taken.has(u))
-                        .map((u) => (
-                            <button
-                                key={`empty-${u}`}
-                                type="button"
-                                aria-label={`Add a device at U${u}`}
-                                style={{ gridRow: `${row(u)} / span 1`, gridColumn: 1 }}
-                                className={cn(
-                                    'group border-b border-rack/60 text-left text-[10px] text-rack-foreground/0 transition-colors hover:bg-primary/15 hover:text-rack-foreground/80 focus-visible:bg-primary/15 focus-visible:outline-none',
-                                    over === u && 'bg-primary/30',
-                                )}
-                                onClick={() => onAdd?.(u, face)}
-                                onDragOver={(event) => {
-                                    if (!onMove) return;
-                                    event.preventDefault();
-                                    setOver(u);
-                                }}
-                                onDragLeave={() => setOver((current) => (current === u ? null : current))}
-                                onDrop={(event) => drop(event, u)}
-                            >
-                                <span className="pl-2">+ Add at U{u}</span>
-                            </button>
-                        ))}
-                    {seen.map((device) => {
-                        const top = device.position! + device.height - 1;
-                        const back = device.face !== face;
-                        const count = services.filter((s) => s.device_id === device.id).length;
-                        const down = services.some((s) => s.device_id === device.id && s.status === 'down');
-
-                        return (
-                            <button
-                                key={device.id}
-                                type="button"
-                                draggable={Boolean(onMove)}
-                                onDragStart={(event) => {
-                                    event.dataTransfer.setData('text/x-rackhand-device', String(device.id));
-                                    event.dataTransfer.effectAllowed = 'move';
-                                }}
-                                onDragOver={(event) => {
-                                    if (!onMove) return;
-                                    event.preventDefault();
-                                }}
-                                onDrop={(event) => {
-                                    const unit = unitAt(event, top, device.height);
-                                    drop(event, unit);
-                                }}
-                                onClick={() => onSelect?.(device)}
-                                style={{ gridRow: `${row(top)} / span ${device.height}`, gridColumn: 1 }}
-                                title={`${device.name}, ${unitRange(device.position, device.height)}`}
-                                className={cn(
-                                    '@container relative z-10 m-px flex min-h-0 overflow-hidden rounded-[3px] text-left text-device-foreground shadow-sm shadow-rack-slot/60 transition-[box-shadow,transform] hover:ring-2 hover:ring-primary/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
-                                    back && 'opacity-70',
-                                    device.planned && !rack.planned && 'opacity-75',
-                                    selected === device.id && 'ring-2 ring-primary',
-                                    onMove && 'cursor-grab active:cursor-grabbing',
-                                )}
-                                data-slot="device"
-                                data-kind={device.kind}
-                                data-planned={device.planned || undefined}
-                            >
-                                <Faceplate device={device} back={back}>
-                                    <KindStripe kind={device.kind} />
-                                    <span className="flex min-w-0 shrink flex-col leading-tight @[12rem]:max-w-[45%]">
-                                        <span className="truncate text-xs font-medium">
-                                            {back ? `Back of ${device.name}` : device.name}
-                                        </span>
-                                        {!back && device.height > 1 && (
-                                            <span className="truncate text-[10px] opacity-70">
-                                                {[device.make, device.model].filter(Boolean).join(' ') ||
-                                                    kindLabel(device.kind)}
-                                            </span>
-                                        )}
+                    <div
+                        ref={body}
+                        className="relative bg-rack-slot"
+                        style={{ width: W * scale, height: rack.units * unit }}
+                        onDragOver={over}
+                        onDragLeave={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget as Node)) setPreview(null);
+                        }}
+                        onDrop={drop}
+                    >
+                        <Rails W={W} E={E} units={rack.units} />
+                        {!props.printing &&
+                            free.map((u) => (
+                                <button
+                                    key={`empty-${u}`}
+                                    type="button"
+                                    aria-label={`Add a device at U${u}`}
+                                    style={{ top: y(u), height: unit, left: E * scale, right: E * scale }}
+                                    className="group absolute flex items-center justify-center text-xs text-rack-foreground/0 transition-colors hover:bg-primary/10 hover:text-rack-foreground/90 focus-visible:bg-primary/15 focus-visible:text-rack-foreground focus-visible:outline-none"
+                                    onClick={() => onAdd?.(u, face)}
+                                >
+                                    <span className="rounded-full border border-dashed border-current px-2.5 py-0.5">
+                                        Add at U{u}
                                     </span>
-                                    {device.planned && !rack.planned && !back && (
-                                        <span className="shrink-0 rounded-full bg-primary/25 px-1.5 text-[9px] font-medium">
-                                            Planned
-                                        </span>
-                                    )}
-                                    {!back && count > 0 && (
-                                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-background/70 px-1.5 text-[10px] text-foreground">
-                                            {down && <StatusDot status="down" className="size-1.5" />}
-                                            {count}
-                                        </span>
-                                    )}
-                                </Faceplate>
-                            </button>
-                        );
-                    })}
+                                </button>
+                            ))}
+                        {seen.map((device) => (
+                            <Mounted
+                                key={device.id}
+                                {...props}
+                                device={device}
+                                W={W}
+                                top={device.position! + device.height - 1}
+                                y={y}
+                                unitAt={unitAt}
+                            />
+                        ))}
+                        {preview && (
+                            <div
+                                aria-hidden
+                                className={cn(
+                                    'pointer-events-none absolute inset-x-0 z-20 rounded-[3px] border-2 border-dashed',
+                                    preview.ok
+                                        ? 'border-success bg-success/15'
+                                        : 'border-destructive bg-destructive/15',
+                                )}
+                                style={{ top: y(preview.top), height: preview.height * unit }}
+                            />
+                        )}
+                    </div>
                 </div>
-                <Rail units={units} />
+                <Labels {...props} seen={seen} unit={unit} y={y} selected={selected} onSelect={onSelect} />
             </div>
-            <figcaption className="mt-2 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                <span>
-                    {face === 'front' ? 'Front' : 'Rear'} · {rack.units}U · {rack.width}-inch
-                </span>
-                {rack.planned && <span className="font-medium text-primary">Planned</span>}
+            <figcaption className="mt-2 pl-7 text-xs text-muted-foreground">
+                {face === 'front' ? 'Front' : 'Rear'} · {rack.units}U · {rack.width}-inch
+                {rack.planned && <span className="ml-2 font-medium text-primary">Planned</span>}
             </figcaption>
         </figure>
     );
 }
 
-function Rail({ units }: { units: number[] }) {
+function Mounted({
+    device,
+    W,
+    top,
+    y,
+    unitAt,
+    ...props
+}: Props & {
+    device: Device;
+    W: number;
+    top: number;
+    y: (top: number) => number;
+    unitAt: (clientY: number) => number;
+}) {
+    const { face, scale, selected, selectedPort, onSelect, onMove, onPort } = props;
+    const back = device.face !== face;
+    const plate = props.faceplates.find((f) => f.key === device.faceplate);
+    const views = portViews(device, props.ports, props.cables, plate);
+    const isSelected = selected === device.id;
+
     return (
         <div
-            className="grid text-[9px] leading-none tabular-nums"
-            style={{ gridTemplateRows: `repeat(${units.length}, ${UNIT}rem)` }}
+            role="button"
+            tabIndex={0}
+            aria-label={`${device.name}, ${unitRange(device.position, device.height)}`}
+            aria-pressed={isSelected}
+            draggable={Boolean(onMove)}
+            onDragStart={(event) => {
+                dragging.current = {
+                    id: device.id,
+                    height: device.height,
+                    grab: top - unitAt(event.clientY),
+                    face: device.face,
+                    full_depth: device.full_depth,
+                };
+                event.dataTransfer.setData('text/x-rackhand-device', String(device.id));
+                event.dataTransfer.effectAllowed = 'move';
+            }}
+            onDragEnd={() => (dragging.current = null)}
+            onClick={() => onSelect?.(device)}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect?.(device);
+                }
+            }}
+            style={{ top: y(top), height: device.height * U_MM * scale, width: W * scale }}
+            className={cn(
+                'absolute left-0 z-10 outline-none drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.35)] transition-[filter,opacity]',
+                'hover:brightness-[1.04] focus-visible:ring-2 focus-visible:ring-primary',
+                onMove && 'cursor-grab active:cursor-grabbing',
+                device.planned && 'opacity-60',
+            )}
+            data-slot="device"
+            data-kind={device.kind}
+            data-faceplate={device.faceplate ?? undefined}
+            data-planned={device.planned || undefined}
         >
-            {units.map((u) => (
-                <span key={u} className="flex items-center justify-center opacity-70">
+            <PlateArt
+                plate={device.faceplate}
+                kind={device.kind}
+                side={back ? 'rear' : 'front'}
+                W={W}
+                units={device.height}
+                ports={views}
+                scale={scale}
+                selectedPort={isSelected ? selectedPort : null}
+                onPort={onPort ? (port) => onPort(device, port) : undefined}
+            />
+            {device.planned && (
+                <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 rounded-[3px] border-2 border-dashed border-primary/70"
+                />
+            )}
+            {isSelected && (
+                <div
+                    aria-hidden
+                    className="pointer-events-none absolute -inset-[3px] rounded-[5px] ring-2 ring-primary"
+                />
+            )}
+        </div>
+    );
+}
+
+/** The rails with three square holes per unit, and a faint line between units. */
+function Rails({ W, E, units }: { W: number; E: number; units: number }) {
+    const H = units * U_MM;
+    const holes = (x: number) =>
+        Array.from({ length: units * 3 }, (_, i) => {
+            const u = Math.floor(i / 3);
+            const offsets = [6.35, 22.225, 38.1];
+            return (
+                <rect
+                    key={`${x}-${i}`}
+                    x={x + E / 2 - 2.3}
+                    y={u * U_MM + offsets[i % 3] - 2.3}
+                    width={4.6}
+                    height={4.6}
+                    rx={0.5}
+                    fill="#000"
+                    fillOpacity={0.45}
+                />
+            );
+        });
+
+    return (
+        <svg
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full"
+            aria-hidden
+        >
+            {Array.from({ length: units - 1 }, (_, i) => (
+                <rect
+                    key={i}
+                    x={E}
+                    y={(i + 1) * U_MM - 0.25}
+                    width={W - 2 * E}
+                    height={0.5}
+                    style={{ fill: 'var(--rack-foreground)' }}
+                    opacity={0.06}
+                />
+            ))}
+            <rect x={0} y={0} width={E} height={H} style={{ fill: 'var(--rack)' }} />
+            <rect x={W - E} y={0} width={E} height={H} style={{ fill: 'var(--rack)' }} />
+            <rect x={0} y={0} width={E} height={H} fill="url(#rh-sheen)" opacity={0.5} />
+            <rect x={W - E} y={0} width={E} height={H} fill="url(#rh-sheen)" opacity={0.5} />
+            {holes(0)}
+            {holes(W - E)}
+        </svg>
+    );
+}
+
+function Numbers({ units, unit, offset }: { units: number; unit: number; offset: number }) {
+    return (
+        <div
+            className="mr-1.5 flex w-6 flex-col text-right text-[10px] leading-none text-muted-foreground tabular-nums"
+            style={{ paddingTop: offset }}
+        >
+            {Array.from({ length: units }, (_, i) => units - i).map((u) => (
+                <span key={u} className="flex items-center justify-end" style={{ height: unit }}>
                     {u}
                 </span>
             ))}
@@ -178,34 +317,58 @@ function Rail({ units }: { units: number[] }) {
     );
 }
 
-/** A thin coloured edge by kind, so switches, servers and power read apart at a glance. */
-function KindStripe({ kind }: { kind: string }) {
-    const color =
-        {
-            switch: 'bg-info',
-            router: 'bg-info',
-            firewall: 'bg-destructive',
-            'access-point': 'bg-info',
-            'patch-panel': 'bg-muted-foreground',
-            kvm: 'bg-info',
-            shelf: 'bg-muted-foreground',
-            server: 'bg-primary',
-            'mini-pc': 'bg-primary',
-            sbc: 'bg-primary',
-            storage: 'bg-success',
-            ups: 'bg-warning',
-            pdu: 'bg-warning',
-        }[kind] ?? 'bg-muted-foreground';
+/** Names beside the rack, one per device, lined up with it. */
+function Labels({
+    rack,
+    seen,
+    unit,
+    y,
+    face,
+    services,
+    selected,
+    onSelect,
+    scale,
+}: Props & { seen: Device[]; unit: number; y: (top: number) => number }) {
+    return (
+        <div className="relative ml-3 w-44" style={{ marginTop: 10 * scale }}>
+            {seen.map((device) => {
+                const top = device.position! + device.height - 1;
+                const back = device.face !== face;
+                const runs = services.filter((s) => s.device_id === device.id);
+                const down = runs.some((s) => s.status === 'down');
 
-    return <span aria-hidden className={cn('h-3/5 max-h-4 w-[3px] shrink-0 rounded-full', color)} />;
-}
-
-/** The unit under the pointer when something is dropped on a device, counted from its top. */
-function unitAt(event: DragEvent, top: number, height: number): number {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const fromTop = Math.floor(((event.clientY - box.top) / box.height) * height);
-
-    return top - Math.min(height - 1, Math.max(0, fromTop));
+                return (
+                    <button
+                        key={device.id}
+                        type="button"
+                        onClick={() => onSelect?.(device)}
+                        className={cn(
+                            'absolute inset-x-0 flex min-w-0 flex-col justify-center rounded-md border-l-2 border-transparent pl-2 text-left leading-tight transition-colors hover:bg-accent',
+                            selected === device.id && 'border-primary bg-primary/10',
+                        )}
+                        style={{ top: y(top) + 1, height: device.height * unit - 2 }}
+                    >
+                        <span className={cn('truncate text-[13px] font-medium', back && 'text-muted-foreground')}>
+                            {device.name}
+                            {back && <span className="font-normal"> (back)</span>}
+                        </span>
+                        {unit >= 30 && (
+                            <span className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+                                {unitRange(device.position, device.height)}
+                                {runs.length > 0 && (
+                                    <span className="inline-flex items-center gap-1">
+                                        · {down && <StatusDot status="down" className="size-1.5" />}
+                                        {runs.length} {runs.length === 1 ? 'service' : 'services'}
+                                    </span>
+                                )}
+                                {device.planned && !rack.planned && <span className="text-primary">· Planned</span>}
+                            </span>
+                        )}
+                    </button>
+                );
+            })}
+        </div>
+    );
 }
 
 /** Units taken and free, power and ports, for a rack's summary. */

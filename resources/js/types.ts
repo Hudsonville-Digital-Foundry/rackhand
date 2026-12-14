@@ -57,6 +57,8 @@ export interface Device {
     full_depth: boolean;
     power_watts: number | null;
     ports: number;
+    /** The faceplate it's drawn with, a key from the catalog, or null to draw it by kind. */
+    faceplate: string | null;
     address: string | null;
     planned: boolean;
     notes: string | null;
@@ -74,6 +76,36 @@ export interface Cable {
     length_cm: number | null;
     label: string | null;
     planned: boolean;
+}
+
+export interface Port {
+    id: number;
+    device_id: number;
+    name: string;
+    kind: string;
+    face: Face;
+    speed: string | null;
+    poe: boolean;
+    position: number;
+    notes: string | null;
+}
+
+export interface PortSpec {
+    name: string;
+    kind: string;
+    face: Face;
+    speed: string | null;
+    poe: boolean;
+}
+
+export interface Faceplate {
+    key: string;
+    label: string;
+    group: string;
+    kind: string;
+    height: number;
+    full_depth: boolean;
+    ports: PortSpec[];
 }
 
 export type ServiceStatus = 'up' | 'down' | 'unknown';
@@ -99,6 +131,8 @@ export interface LabOptions {
     kinds: string[];
     faces: Face[];
     cable_kinds: string[];
+    port_kinds: string[];
+    faceplates: Faceplate[];
 }
 
 export interface ModuleField {

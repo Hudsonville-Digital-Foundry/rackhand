@@ -252,6 +252,7 @@ type DeviceDetails struct {
 	FullDepth  bool
 	PowerWatts *int
 	Ports      int
+	Faceplate  *string
 	Address    *string
 	Planned    bool
 	Notes      *string
@@ -260,8 +261,8 @@ type DeviceDetails struct {
 func DeviceDetailsOf(d models.Device) DeviceDetails {
 	return DeviceDetails{
 		SiteID: d.SiteID, RackID: d.RackID, Name: d.Name, Kind: d.Kind, Make: d.Make, Model: d.Model, Position: d.Position,
-		Height: d.Height, Face: d.Face, FullDepth: d.FullDepth, PowerWatts: d.PowerWatts, Ports: d.Ports, Address: d.Address,
-		Planned: d.Planned, Notes: d.Notes,
+		Height: d.Height, Face: d.Face, FullDepth: d.FullDepth, PowerWatts: d.PowerWatts, Ports: d.Ports, Faceplate: d.Faceplate,
+		Address: d.Address, Planned: d.Planned, Notes: d.Notes,
 	}
 }
 
@@ -290,6 +291,21 @@ func (d DeviceDetails) apply(ctx context.Context, device *models.Device) error {
 	if d.PowerWatts != nil && (*d.PowerWatts < 0 || *d.PowerWatts > 100_000) {
 		return &Problem{"power_watts", "Power draw is in watts, between 0 and 100000."}
 	}
+	d.Faceplate = blankNil(d.Faceplate)
+	if d.Faceplate != nil {
+		if _, ok := FindFaceplate(*d.Faceplate); !ok {
+			return &Problem{"faceplate", "Choose a faceplate from the list."}
+		}
+	}
+	if device.ID != 0 {
+		recorded, err := db.Table("ports").WhereEq("device_id", device.ID).Count(ctx)
+		if err != nil {
+			return err
+		}
+		if recorded > 0 {
+			d.Ports = int(recorded)
+		}
+	}
 
 	if d.RackID != nil {
 		rack, err := FindRack(ctx, *d.RackID)
@@ -312,6 +328,7 @@ func (d DeviceDetails) apply(ctx context.Context, device *models.Device) error {
 	device.SiteID, device.RackID, device.Name, device.Kind = d.SiteID, d.RackID, strings.TrimSpace(d.Name), d.Kind
 	device.Make, device.Model, device.Position, device.Height, device.Face = blankNil(d.Make), blankNil(d.Model), d.Position, d.Height, d.Face
 	device.FullDepth, device.PowerWatts, device.Ports, device.Address, device.Planned, device.Notes = d.FullDepth, d.PowerWatts, d.Ports, blankNil(d.Address), d.Planned, blankNil(d.Notes)
+	device.Faceplate = d.Faceplate
 
 	return nil
 }
@@ -339,6 +356,7 @@ func fits(ctx context.Context, rack models.Rack, deviceID int64, d DeviceDetails
 	return nil
 }
 
+// CreateDevice adds a device. With a faceplate, it comes with that faceplate's ports.
 func CreateDevice(ctx context.Context, d DeviceDetails) (models.Device, error) {
 	var device models.Device
 	if err := d.apply(ctx, &device); err != nil {
@@ -350,7 +368,27 @@ func CreateDevice(ctx context.Context, d DeviceDetails) (models.Device, error) {
 	Audit(ctx, "device.created", device.Name, map[string]any{"kind": device.Kind, "rack_id": device.RackID, "position": device.Position})
 	live.Changed(ctx, "added "+device.Name)
 
-	return device, nil
+	return withFaceplatePorts(ctx, device)
+}
+
+// withFaceplatePorts gives a device without recorded ports the ones its faceplate has.
+func withFaceplatePorts(ctx context.Context, device models.Device) (models.Device, error) {
+	if device.Faceplate == nil {
+		return device, nil
+	}
+	plate, ok := FindFaceplate(*device.Faceplate)
+	if !ok || len(plate.Ports) == 0 {
+		return device, nil
+	}
+	recorded, err := db.Table("ports").WhereEq("device_id", device.ID).Count(ctx)
+	if err != nil || recorded > 0 {
+		return device, err
+	}
+	if _, err := AddFaceplatePorts(ctx, device); err != nil {
+		return device, err
+	}
+
+	return FindDevice(ctx, device.ID)
 }
 
 // UpdateDevice changes a device. Moving it to another site drops its cables, which can't cross
@@ -382,7 +420,7 @@ func UpdateDevice(ctx context.Context, device models.Device, d DeviceDetails) (m
 	Audit(ctx, "device.updated", device.Name, details)
 	live.Changed(ctx, "updated "+device.Name)
 
-	return device, nil
+	return withFaceplatePorts(ctx, device)
 }
 
 func DeleteDevice(ctx context.Context, device models.Device) error {
@@ -477,6 +515,13 @@ func (d CableDetails) apply(ctx context.Context, cable *models.Cable) error {
 	}{{"from_port", from, d.FromPort}, {"to_port", to, d.ToPort}} {
 		if end.port == nil {
 			continue
+		}
+		ok, err := recordedPort(ctx, end.device, *end.port)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return &Problem{end.field, fmt.Sprintf("%s has no port named %s. Add it under the device's ports first.", end.device.Name, *end.port)}
 		}
 		taken, err := portTaken(ctx, cable.ID, end.device.ID, *end.port)
 		if err != nil {

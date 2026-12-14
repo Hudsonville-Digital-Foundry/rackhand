@@ -53,7 +53,7 @@ type Call struct {
 // Lab is the tools for what every Rackhand has: sites, racks, devices, cables, services, the
 // theme, and the audit log.
 func Lab() []Tool {
-	return slices.Concat(siteTools(), rackTools(), deviceTools(), cableTools(), serviceTools(), settingsTools())
+	return slices.Concat(siteTools(), rackTools(), deviceTools(), portTools(), cableTools(), serviceTools(), settingsTools())
 }
 
 // Run calls tool for user, as a change made through MCP.

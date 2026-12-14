@@ -28,6 +28,10 @@ var toolsFor = map[string][]string{
 	"POST /devices":                          {"devices_create"},
 	"PUT /devices/{device}":                  {"devices_update"},
 	"DELETE /devices/{device}":               {"devices_delete"},
+	"POST /ports":                            {"ports_create"},
+	"PUT /ports/{port}":                      {"ports_update"},
+	"DELETE /ports/{port}":                   {"ports_delete"},
+	"POST /devices/{device}/faceplate-ports": {"ports_add_from_faceplate"},
 	"POST /cables":                           {"cables_create"},
 	"PUT /cables/{cable}":                    {"cables_update"},
 	"DELETE /cables/{cable}":                 {"cables_delete"},
@@ -115,7 +119,7 @@ func TestEveryActionHasATool(t *testing.T) {
 func TestToolsFollowTheNamingRule(t *testing.T) {
 	c := tests.New(t)
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
-	areas := []string{"sites", "racks", "devices", "cables", "services", "theme", "audit", "modules"}
+	areas := []string{"sites", "racks", "devices", "ports", "cables", "services", "theme", "audit", "modules"}
 	for _, module := range core.RegistryFrom(c.Context()).Modules() {
 		areas = append(areas, module.Manifest().ID)
 	}

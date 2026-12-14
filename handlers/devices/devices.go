@@ -26,6 +26,7 @@ type Form struct {
 	FullDepth  bool    `json:"full_depth"`
 	PowerWatts *int    `json:"power_watts"`
 	Ports      int     `json:"ports"`
+	Faceplate  *string `json:"faceplate"`
 	Address    *string `json:"address"`
 	Planned    bool    `json:"planned"`
 	Notes      *string `json:"notes"`
@@ -40,6 +41,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.Height, rule.Required, rule.Between(1, 60)),
 		rule.Field(&f.Face, rule.Required, rule.In(actions.DeviceFaces...)),
 		rule.Field(&f.Ports, rule.Between(0, 512)),
+		rule.Field(&f.Faceplate, rule.Max(50)),
 		rule.Field(&f.Address, rule.Max(255)),
 		rule.Field(&f.Notes, rule.Max(5000)),
 	)
@@ -48,7 +50,7 @@ func (f *Form) Rules() validation.Rules {
 func (f Form) Details() actions.DeviceDetails {
 	return actions.DeviceDetails{
 		SiteID: f.SiteID, RackID: f.RackID, Name: f.Name, Kind: f.Kind, Make: f.Make, Model: f.Model, Position: f.Position,
-		Height: f.Height, Face: f.Face, FullDepth: f.FullDepth, PowerWatts: f.PowerWatts, Ports: f.Ports, Address: f.Address,
+		Height: f.Height, Face: f.Face, FullDepth: f.FullDepth, PowerWatts: f.PowerWatts, Ports: f.Ports, Faceplate: f.Faceplate, Address: f.Address,
 		Planned: f.Planned, Notes: f.Notes,
 	}
 }
@@ -73,7 +75,7 @@ func Index(r *web.Request) *web.Response {
 
 	return inertia.Render("Devices/Index", live.Page(inertia.Props{
 		"site": site, "racks": racks, "devices": devices, "services": services,
-		"options": map[string]any{"kinds": actions.DeviceKinds, "faces": actions.DeviceFaces},
+		"options": map[string]any{"kinds": actions.DeviceKinds, "faces": actions.DeviceFaces, "faceplates": actions.Faceplates},
 	}))
 }
 

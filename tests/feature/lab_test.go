@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"rackhand/models"
 	"rackhand/tests"
@@ -19,6 +20,8 @@ func TestTheRackPlannerPlacesDevicesUnitByUnit(t *testing.T) {
 	c.ActingAs(user).From("/racks").PostJSON("/racks", map[string]any{"site_id": site.ID, "name": "Odd", "units": 9, "width": "15"}).AssertInvalid("width")
 	rack := tests.All[models.Rack](t, c)[0]
 	tests.Page(c.ActingAs(user).Get("/racks/"+itoa(rack.ID)), "Racks/Show")
+	tests.Page(c.ActingAs(user).Get("/racks/sheet"), "Racks/Sheet")
+	c.Get("/racks/sheet").AssertRedirect("/login")
 
 	device := func(name string, position, height int, extra map[string]any) map[string]any {
 		values := map[string]any{"site_id": site.ID, "rack_id": rack.ID, "name": name, "kind": "mini-pc", "position": position, "height": height, "face": "front", "full_depth": true}
@@ -84,4 +87,49 @@ func TestTheLabKeepsOneSite(t *testing.T) {
 	c.ActingAs(user).From("/racks").PostJSON("/sites", map[string]any{"name": "Office"}).AssertRedirect("/racks")
 	c.ActingAs(user).From("/racks").Delete("/sites/" + itoa(site.ID)).AssertRedirect("/racks")
 	c.AssertDatabaseMissing("sites", db.Values{"id": site.ID})
+}
+
+func TestDevicesRecordTheirPortsAndWhatsPluggedIn(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Lab(t, c)
+	site := tests.Site(t, c)
+	as := func() *laraveltest.Client { return c.ActingAs(user).From("/racks") }
+
+	as().PostJSON("/devices", map[string]any{"site_id": site.ID, "name": "core", "kind": "switch", "height": 1, "face": "front", "faceplate": "cloud-switch-24"}).AssertRedirect("/racks")
+	as().PostJSON("/devices", map[string]any{"site_id": site.ID, "name": "pve-1", "kind": "server", "height": 1, "face": "front"}).AssertRedirect("/racks")
+	as().PostJSON("/devices", map[string]any{"site_id": site.ID, "name": "odd", "kind": "server", "height": 1, "face": "front", "faceplate": "no-such-plate"}).AssertInvalid("faceplate")
+	devices := tests.All[models.Device](t, c)
+	core, server := devices[0], devices[1]
+
+	c.AssertDatabaseCount("ports", 26)
+	c.AssertDatabaseHas("ports", db.Values{"device_id": core.ID, "name": "25", "kind": "sfp-plus"})
+	c.AssertDatabaseHas("devices", db.Values{"id": core.ID, "ports": 26, "faceplate": "cloud-switch-24"})
+
+	as().PostJSON("/ports", map[string]any{"device_id": server.ID, "kind": "rj45", "face": "rear", "prefix": "eno", "start": 1, "count": 2}).AssertRedirect("/racks")
+	as().PostJSON("/ports", map[string]any{"device_id": server.ID, "name": "eno1", "kind": "rj45", "face": "rear"}).AssertInvalid("name")
+	c.AssertDatabaseHas("devices", db.Values{"id": server.ID, "ports": 2})
+
+	cable := map[string]any{"from_device_id": core.ID, "from_port": "7", "to_device_id": server.ID, "to_port": "eno1", "kind": "ethernet", "color": "blue"}
+	as().PostJSON("/cables", cable).AssertRedirect("/racks")
+	cable["from_port"], cable["to_port"] = "8", "eth9"
+	as().PostJSON("/cables", cable).AssertInvalid("to_port")
+
+	var eno1 models.Port
+	for _, p := range tests.All[models.Port](t, c) {
+		if p.Name == "eno1" {
+			eno1 = p
+		}
+	}
+	as().PutJSON("/ports/"+itoa(eno1.ID), map[string]any{"name": "nic1", "kind": "rj45", "face": "rear", "speed": "10G"}).AssertRedirect("/racks")
+	c.AssertDatabaseHas("cables", db.Values{"to_device_id": server.ID, "to_port": "nic1"})
+
+	as().Delete("/ports/" + itoa(eno1.ID)).AssertRedirect("/racks")
+	c.AssertDatabaseHas("cables", db.Values{"to_device_id": server.ID, "to_port": nil})
+	c.AssertDatabaseHas("devices", db.Values{"id": server.ID, "ports": 1})
+
+	as().PostJSON("/devices/"+itoa(server.ID)+"/faceplate-ports", map[string]any{}).AssertInvalid("faceplate")
+	as().PutJSON("/devices/"+itoa(server.ID), map[string]any{"site_id": site.ID, "name": "pve-1", "kind": "server", "height": 1, "face": "front", "faceplate": "server-mesh-1u"}).AssertRedirect("/racks")
+	as().PostJSON("/devices/"+itoa(server.ID)+"/faceplate-ports", map[string]any{}).AssertRedirect("/racks")
+	c.AssertDatabaseHas("ports", db.Values{"device_id": server.ID, "name": "Management", "face": "rear"})
+	c.AssertDatabaseHas("devices", db.Values{"id": server.ID, "ports": 10})
 }

@@ -6,7 +6,7 @@ Rackhand replaces a links dashboard and the handful of web UIs a homelab gets ch
 
 - Home: every service as a tile with search, grouped, with up or down from the Status checks module, and a Homepage `services.yaml` import.
 - Sites, so a main rack and a mini rack somewhere else stay apart.
-- The rack planner: racks by height in units and width (19-inch or 10-inch), devices placed by unit on the front, rear or full depth, drag to move, power and space per rack, which services run on which device, and cables port to port. Planned racks, devices and cables let you lay out what you haven't bought yet.
+- The rack planner: racks by height in units and width (19-inch or 10-inch), devices placed by unit on the front, rear or full depth, drag to move, power and space per rack, which services run on which device, faceplates drawn to scale, ports on each device, and cables port to port with a wiring diagram. Planned racks, devices and cables let you lay out what you haven't bought yet.
 - Modules that turn on and off, with secrets stored encrypted.
 - **Proxmox**: nodes, VMs and containers with their state and load, and start, shut down, reboot and stop. Nodes link to their device in the rack plan.
 - **Alerts**: firing Alertmanager alerts on Home and their own page, with silences.

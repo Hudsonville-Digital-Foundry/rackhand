@@ -2,10 +2,11 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { DeviceDialog } from '@/components/lab/forms';
+import { PlateDefs } from '@/components/lab/plates';
 import { Badge, Button, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { kindLabel, unitRange } from '@/lib/format';
-import type { Device, Face, Rack, Service, Site } from '@/types';
+import type { Device, Face, Faceplate, Rack, Service, Site } from '@/types';
 
 export default function Index({
     site,
@@ -18,7 +19,7 @@ export default function Index({
     racks: Rack[];
     devices: Device[];
     services: Service[];
-    options: { kinds: string[]; faces: Face[] };
+    options: { kinds: string[]; faces: Face[]; faceplates: Faceplate[] };
 }) {
     const [editing, setEditing] = useState<{ device: Device | null } | null>(null);
     const rackName = (id: number | null) => racks.find((r) => r.id === id)?.name;
@@ -26,6 +27,7 @@ export default function Index({
 
     return (
         <AppLayout title="Devices">
+            <PlateDefs />
             <PageHeader
                 title="Devices"
                 description={`Everything at ${site.name}: ${devices.length} ${devices.length === 1 ? 'device' : 'devices'}, about ${watts} W in use.`}
