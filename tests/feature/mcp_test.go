@@ -62,6 +62,11 @@ func TestClaudePlansARackOverMCP(t *testing.T) {
 		t.Fatalf("free units = %v", free)
 	}
 
+	devices := call(c, token, "devices_list", map[string]any{"site_id": site.ID})["structuredContent"].(map[string]any)
+	if items := devices["items"].([]any); len(items) != 1 || items[0].(map[string]any)["name"] != "node-1" {
+		t.Fatalf("devices_list = %v", devices)
+	}
+
 	device := tests.All[models.Device](t, c)[0]
 	call(c, token, "devices_update", map[string]any{"id": device.ID, "position": 1, "notes": "moved to the bottom"})
 	c.AssertDatabaseHas("devices", db.Values{"id": device.ID, "position": 1, "notes": "moved to the bottom", "kind": "mini-pc"})

@@ -173,6 +173,14 @@ func callTool(ctx context.Context, user *models.User, params map[string]jsontext
 	if err != nil {
 		return nil, "", err
 	}
+	// MCP requires structuredContent to be a JSON object, and clients such as claude.ai reject a
+	// list tool's bare array, so anything else is wrapped as {"items": ...}.
+	if jsontext.Value(text).Kind() != jsontext.KindBeginObject {
+		text, err = json.Marshal(map[string]jsontext.Value{"items": jsontext.Value(text)})
+		if err != nil {
+			return nil, "", err
+		}
+	}
 
 	content := []map[string]any{{"type": "text", "text": string(text)}}
 
