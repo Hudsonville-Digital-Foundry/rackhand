@@ -21,7 +21,7 @@ export default function Show(props: PlannerProps) {
                     </>
                 }
             />
-            <Planner {...props} shown={[rack]} initialView="both" />
+            <Planner {...props} shown={[rack]} initialSides="both" />
         </AppLayout>
     );
 }

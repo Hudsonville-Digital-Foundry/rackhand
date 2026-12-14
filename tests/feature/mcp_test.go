@@ -84,6 +84,48 @@ func TestClaudePlansARackOverMCP(t *testing.T) {
 	}
 }
 
+func TestClaudeRecordsPortsAndWiringOverMCP(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Lab(t, c)
+	site := tests.Site(t, c)
+	token := personalToken(t, c, user)
+
+	plates := call(c, token, "devices_list_faceplates", map[string]any{})["structuredContent"].(map[string]any)["items"].([]any)
+	if len(plates) < 20 {
+		t.Fatalf("devices_list_faceplates = %d faceplates", len(plates))
+	}
+
+	call(c, token, "devices_create", map[string]any{"site_id": site.ID, "name": "patch", "kind": "patch-panel", "faceplate": "patch-24"})
+	call(c, token, "devices_create", map[string]any{"site_id": site.ID, "name": "nas", "kind": "storage"})
+	devices := tests.All[models.Device](t, c)
+	patch, nas := devices[0], devices[1]
+
+	added := call(c, token, "ports_create", map[string]any{"device_id": nas.ID, "prefix": "eth", "start": 0, "count": 2, "kind": "rj45", "face": "rear"})
+	if items := added["structuredContent"].(map[string]any)["items"].([]any); len(items) != 2 {
+		t.Fatalf("ports_create with count = %v", added)
+	}
+	call(c, token, "cables_create", map[string]any{"from_device_id": patch.ID, "from_port": "3", "to_device_id": nas.ID, "to_port": "eth1", "color": "yellow"})
+
+	wiring := call(c, token, "ports_list", map[string]any{"device_id": nas.ID})["structuredContent"].(map[string]any)["items"].([]any)
+	eth1 := wiring[1].(map[string]any)
+	if eth1["name"] != "eth1" || eth1["cable"].(map[string]any)["to_device"] != "patch" || eth1["cable"].(map[string]any)["to_port"] != "3" {
+		t.Fatalf("ports_list = %v", wiring)
+	}
+	if wiring[0].(map[string]any)["cable"] != nil {
+		t.Fatalf("eth0 should be free: %v", wiring[0])
+	}
+
+	call(c, token, "ports_update", map[string]any{"id": eth1["id"], "name": "lan2"})
+	c.AssertDatabaseHas("cables", db.Values{"to_device_id": nas.ID, "to_port": "lan2"})
+	call(c, token, "ports_delete", map[string]any{"id": eth1["id"]})
+	c.AssertDatabaseCount("ports", 25)
+
+	none := call(c, token, "ports_add_from_faceplate", map[string]any{"device_id": nas.ID})
+	if none["isError"] != true {
+		t.Fatalf("a device without a faceplate has no ports to add: %v", none)
+	}
+}
+
 func TestPersonalTokensAreManagedInSettings(t *testing.T) {
 	c := tests.New(t)
 	user := tests.Lab(t, c)

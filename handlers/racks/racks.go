@@ -71,6 +71,10 @@ func render(r *web.Request, page string, siteID, rackID int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	ports, err := actions.Ports(r, siteID, 0)
+	if err != nil {
+		return web.Fail(err)
+	}
 	services, err := actions.Services(r)
 	if err != nil {
 		return web.Fail(err)
@@ -82,9 +86,11 @@ func render(r *web.Request, page string, siteID, rackID int64) *web.Response {
 		"rack_id":  rackID,
 		"devices":  devices,
 		"cables":   cables,
+		"ports":    ports,
 		"services": services,
 		"options": map[string]any{
 			"widths": actions.RackWidths, "kinds": actions.DeviceKinds, "faces": actions.DeviceFaces, "cable_kinds": actions.CableKinds,
+			"port_kinds": actions.PortKinds, "faceplates": actions.Faceplates,
 		},
 	}))
 }

@@ -83,6 +83,8 @@ type Device struct {
 	FullDepth  bool    `json:"full_depth"`
 	PowerWatts *int    `json:"power_watts"`
 	Ports      int     `json:"ports"`
+	// Faceplate is the key of the drawing from actions.Faceplates, or nil to draw it by kind.
+	Faceplate *string `json:"faceplate"`
 	// Address is how the lab reaches it, such as an IP address or host name.
 	Address   *string   `json:"address"`
 	Planned   bool      `json:"planned"`
@@ -106,6 +108,22 @@ type Cable struct {
 	Planned      bool      `json:"planned"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// Port is a socket on a device, on its front or rear. A cable's end names the port it plugs into,
+// so a port is connected when a cable at its device carries its name.
+type Port struct {
+	ID        int64     `json:"id"`
+	DeviceID  int64     `json:"device_id"`
+	Name      string    `json:"name"`
+	Kind      string    `json:"kind"`
+	Face      string    `json:"face"`
+	Speed     *string   `json:"speed"`
+	PoE       bool      `json:"poe" db:"poe"`
+	Position  int       `json:"position"`
+	Notes     *string   `json:"notes"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Service is something the lab runs, shown as a tile on Home. DeviceID places it on the hardware

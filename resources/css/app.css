@@ -63,6 +63,19 @@
     --device-foreground: #f8fafc;
     --device-edge: #475569;
     --device-detail: #1e293b;
+    /* Faceplate materials: cloud-managed gear, steel and bezels, ports, lights and screens. */
+    --plate-white: #e6e9ed;
+    --plate-silver: #b9bfc8;
+    --plate-graphite: #3b414b;
+    --plate-black: #22262d;
+    --plate-port: #0c0f13;
+    --plate-label: #f4f1e8;
+    --plate-screen: #111a28;
+    --plate-glow: #7cc4ff;
+    --plate-led: #34d399;
+    --plate-led-warn: #fbbf24;
+    --workspace: #eef1f5;
+    --workspace-dot: #cfd6df;
     --sidebar: #0f172a;
     --sidebar-foreground: #e2e8f0;
     --sidebar-primary: #2563eb;
@@ -106,6 +119,18 @@
     --device-foreground: #f1f5f9;
     --device-edge: #283548;
     --device-detail: #0b1222;
+    --plate-white: #c3c8cf;
+    --plate-silver: #8f97a2;
+    --plate-graphite: #2d323a;
+    --plate-black: #191c21;
+    --plate-port: #07090c;
+    --plate-label: #cfcabd;
+    --plate-screen: #0b1320;
+    --plate-glow: #5fb3f5;
+    --plate-led: #2fbf8a;
+    --plate-led-warn: #e0a32e;
+    --workspace: #0a1020;
+    --workspace-dot: #1b2436;
     --sidebar: #0f172a;
     --sidebar-foreground: #f1f5f9;
     --sidebar-primary: #60a5fa;
@@ -127,6 +152,8 @@
     --color-device-foreground: var(--device-foreground);
     --color-device-edge: var(--device-edge);
     --color-device-detail: var(--device-detail);
+    --color-workspace: var(--workspace);
+    --color-workspace-dot: var(--workspace-dot);
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
@@ -289,4 +316,14 @@
     [data-slot='button']:not(:disabled):active {
         transform: none;
     }
+}
+
+/* A port on a faceplate lights up under the pointer, and stays outlined while it's picked. */
+[data-port]:hover > [data-ring] {
+    stroke: var(--primary);
+}
+
+[data-port][data-selected] > [data-ring] {
+    stroke: var(--primary);
+    stroke-width: 1.6;
 }

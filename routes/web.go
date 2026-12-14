@@ -14,12 +14,14 @@ import (
 	"rackhand/handlers/cables"
 	"rackhand/handlers/currentsite"
 	"rackhand/handlers/devices"
+	"rackhand/handlers/faceplateports"
 	"rackhand/handlers/forgotpasswords"
 	"rackhand/handlers/home"
 	"rackhand/handlers/liveupdates"
 	"rackhand/handlers/logins"
 	"rackhand/handlers/modules"
 	"rackhand/handlers/passwords"
+	"rackhand/handlers/ports"
 	"rackhand/handlers/racks"
 	"rackhand/handlers/resetpasswords"
 	"rackhand/handlers/servicechecks"
@@ -77,6 +79,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/devices", devices.Store)
 		route.Put("/devices/{device}", devices.Update)
 		route.Delete("/devices/{device}", devices.Destroy)
+
+		route.Post("/ports", ports.Store)
+		route.Put("/ports/{port}", ports.Update)
+		route.Delete("/ports/{port}", ports.Destroy)
+		route.Post("/devices/{device}/faceplate-ports", faceplateports.Store)
 
 		route.Get("/cables", cables.Index)
 		route.Post("/cables", cables.Store)

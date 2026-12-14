@@ -262,7 +262,8 @@ var deviceProperties = map[string]any{
 	"face":        enum(actions.DeviceFaces, "Which side of the rack it's mounted on."),
 	"full_depth":  describe(boolean, "True when it fills the rack front to back, so nothing fits behind it."),
 	"power_watts": nullable(integer, "Typical power draw in watts."),
-	"ports":       describe(integer, "How many network ports it has, for planning cables."),
+	"ports":       describe(integer, "How many network ports it has, for planning cables. Once its ports are recorded (ports_list), this is their count."),
+	"faceplate":   nullable(text, "The drawing it gets in the rack, a key from devices_list_faceplates. A new device with a faceplate gets that faceplate's ports."),
 	"address":     nullable(text, "How the lab reaches it, such as an IP address or host name."),
 	"planned":     describe(boolean, "True for hardware that isn't there yet."),
 	"notes":       nullable(text, "Anything worth knowing."),
@@ -281,6 +282,7 @@ type deviceInput struct {
 	FullDepth  *bool            `json:"full_depth"`
 	PowerWatts optional[int]    `json:"power_watts"`
 	Ports      *int             `json:"ports"`
+	Faceplate  optional[string] `json:"faceplate"`
 	Address    optional[string] `json:"address"`
 	Planned    *bool            `json:"planned"`
 	Notes      optional[string] `json:"notes"`
@@ -300,6 +302,7 @@ func (in deviceInput) apply(d actions.DeviceDetails) actions.DeviceDetails {
 	setOptional(in.Model, &d.Model, same)
 	setOptional(in.Position, &d.Position, same)
 	setOptional(in.PowerWatts, &d.PowerWatts, same)
+	setOptional(in.Faceplate, &d.Faceplate, same)
 	setOptional(in.Address, &d.Address, same)
 	setOptional(in.Notes, &d.Notes, same)
 
@@ -321,6 +324,13 @@ func deviceTools() []Tool {
 				}
 				return actions.Devices(ctx, in.SiteID)
 			},
+		},
+		{
+			Name: "devices_list_faceplates", Title: "List faceplates",
+			Description: "The faceplates a device can be drawn with, such as a 24-port cloud switch, a patch panel, or a 2U server with a mesh bezel, " +
+				"each with its kind, height, and the ports it comes with. Pass a key as faceplate to devices_create or devices_update.",
+			Schema: object(map[string]any{}), Effect: Read,
+			Run: func(context.Context, Call) (any, error) { return actions.Faceplates, nil },
 		},
 		{
 			Name: "devices_create", Title: "Add a device",

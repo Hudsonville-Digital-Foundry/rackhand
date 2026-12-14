@@ -17,7 +17,9 @@ claude.ai and the Claude apps reach MCP servers from Anthropic's servers, so the
 | `sites_list`, `sites_create`, `sites_update`, `sites_delete` | Places with their own racks. |
 | `racks_list`, `racks_get`, `racks_create`, `racks_update`, `racks_delete` | Racks with their height in units and width. `racks_get` draws the layout: every device by unit, and the free units. |
 | `devices_list`, `devices_create`, `devices_update`, `devices_delete` | Hardware, where it's mounted, its power draw and ports. Rackhand refuses a device that overlaps another. |
-| `cables_list`, `cables_create`, `cables_update`, `cables_delete` | Cables from port to port. |
+| `devices_list_faceplates` | The faceplates a device can be drawn with, and the ports each comes with. Pass a key as `faceplate` to `devices_create` or `devices_update`. |
+| `ports_list`, `ports_create`, `ports_add_from_faceplate`, `ports_update`, `ports_delete` | The ports on each device. `ports_list` is the wiring diagram: every port with the cable in it and the device and port at the other end. `ports_create` adds one port, or a numbered run such as eth0 to eth3. |
+| `cables_list`, `cables_create`, `cables_update`, `cables_delete` | Cables from port to port. On a device with recorded ports, a cable's port has to be one of them. |
 | `services_list`, `services_create`, `services_update`, `services_delete`, `services_import` | What the lab runs, the device each runs on, and a Homepage `services.yaml` import. |
 | `checks_run` | Checks every service now (with the Status checks module on). |
 | `proxmox_status`, `proxmox_power` | Proxmox nodes and guests with their state and load, and start, shut down, reboot or stop a guest (with the Proxmox module on). |
