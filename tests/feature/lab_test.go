@@ -20,6 +20,8 @@ func TestTheRackPlannerPlacesDevicesUnitByUnit(t *testing.T) {
 	c.ActingAs(user).From("/racks").PostJSON("/racks", map[string]any{"site_id": site.ID, "name": "Odd", "units": 9, "width": "15"}).AssertInvalid("width")
 	rack := tests.All[models.Rack](t, c)[0]
 	tests.Page(c.ActingAs(user).Get("/racks/"+itoa(rack.ID)), "Racks/Show")
+	tests.Page(c.ActingAs(user).Get("/racks/sheet"), "Racks/Sheet")
+	c.Get("/racks/sheet").AssertRedirect("/login")
 
 	device := func(name string, position, height int, extra map[string]any) map[string]any {
 		values := map[string]any{"site_id": site.ID, "rack_id": rack.ID, "name": name, "kind": "mini-pc", "position": position, "height": height, "face": "front", "full_depth": true}

@@ -23,6 +23,7 @@ import (
 	"rackhand/handlers/passwords"
 	"rackhand/handlers/ports"
 	"rackhand/handlers/racks"
+	"rackhand/handlers/racksheets"
 	"rackhand/handlers/resetpasswords"
 	"rackhand/handlers/servicechecks"
 	"rackhand/handlers/serviceimports"
@@ -70,6 +71,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/sites/{site}", sites.Destroy)
 
 		route.Get("/racks", racks.Index)
+		route.Get("/racks/sheet", racksheets.Index)
 		route.Get("/racks/{rack}", racks.Show)
 		route.Post("/racks", racks.Store)
 		route.Put("/racks/{rack}", racks.Update)

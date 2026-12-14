@@ -1,8 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Cable as CableIcon, Pencil, Plus } from 'lucide-react';
+import { Cable as CableIcon, Pencil, Plus, Printer } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 
-import { Badge, Button, Checkbox, Panel } from '@/components/ui';
+import { Badge, Button, buttonVariants, Checkbox, Panel } from '@/components/ui';
 import { kindLabel, unitRange } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { cableColor, portKindLabels, portViews, type PortView } from '@/lib/wiring';
@@ -135,6 +135,14 @@ export default function Planner({
                         : 'Click a cable to edit it, or a free port to connect it.'}
                 </p>
                 <div className="ml-auto flex gap-2">
+                    {shown.length > 0 && (
+                        <Link
+                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                            href={shown.length === 1 ? `/racks/sheet?rack=${shown[0].id}` : '/racks/sheet'}
+                        >
+                            <Printer /> Print
+                        </Link>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => setDeviceDialog({ device: null })}>
                         <Plus /> Device
                     </Button>

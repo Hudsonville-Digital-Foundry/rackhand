@@ -33,6 +33,8 @@ type Props = {
     /** Someone dropped a device: it should end with its top unit there. */
     onMove?: (deviceId: number, top: number) => void;
     onPort?: (device: Device, port: PortView) => void;
+    /** Drawn for paper: no buttons in the empty units. */
+    printing?: boolean;
 };
 
 /**
@@ -116,20 +118,21 @@ export default function RackElevation(props: Props) {
                         onDrop={drop}
                     >
                         <Rails W={W} E={E} units={rack.units} />
-                        {free.map((u) => (
-                            <button
-                                key={`empty-${u}`}
-                                type="button"
-                                aria-label={`Add a device at U${u}`}
-                                style={{ top: y(u), height: unit, left: E * scale, right: E * scale }}
-                                className="group absolute flex items-center justify-center text-xs text-rack-foreground/0 transition-colors hover:bg-primary/10 hover:text-rack-foreground/90 focus-visible:bg-primary/15 focus-visible:text-rack-foreground focus-visible:outline-none"
-                                onClick={() => onAdd?.(u, face)}
-                            >
-                                <span className="rounded-full border border-dashed border-current px-2.5 py-0.5">
-                                    Add at U{u}
-                                </span>
-                            </button>
-                        ))}
+                        {!props.printing &&
+                            free.map((u) => (
+                                <button
+                                    key={`empty-${u}`}
+                                    type="button"
+                                    aria-label={`Add a device at U${u}`}
+                                    style={{ top: y(u), height: unit, left: E * scale, right: E * scale }}
+                                    className="group absolute flex items-center justify-center text-xs text-rack-foreground/0 transition-colors hover:bg-primary/10 hover:text-rack-foreground/90 focus-visible:bg-primary/15 focus-visible:text-rack-foreground focus-visible:outline-none"
+                                    onClick={() => onAdd?.(u, face)}
+                                >
+                                    <span className="rounded-full border border-dashed border-current px-2.5 py-0.5">
+                                        Add at U{u}
+                                    </span>
+                                </button>
+                            ))}
                         {seen.map((device) => (
                             <Mounted
                                 key={device.id}
