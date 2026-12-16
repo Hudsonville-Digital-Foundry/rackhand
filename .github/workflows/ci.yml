@@ -75,7 +75,8 @@ jobs:
                 database: [sqlite, postgres]
         services:
             postgres:
-                image: postgres:18-alpine
+                # A GHCR copy of postgres:18-alpine, since service containers pull before any login step.
+                image: ghcr.io/michaelmcnees/mirror/postgres:18-alpine
                 env:
                     POSTGRES_PASSWORD: password
                     POSTGRES_DB: rackhand

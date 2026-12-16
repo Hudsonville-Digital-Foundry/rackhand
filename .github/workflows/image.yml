@@ -33,15 +33,24 @@ jobs:
     publish:
         name: Build and push
         runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+        env:
+            # Docker Hub and mirror.gcr.io both limit pulls per IP, so base images come from a
+            # GHCR copy that michaelmcnees/homelab refreshes daily (mirror-images workflow).
+            MIRROR: ghcr.io/michaelmcnees/mirror
+            DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         steps:
             - uses: actions/checkout@v7
 
+            # Lifts the limit for anything that still reaches Docker Hub. Skipped when the secret isn't set.
+            - uses: docker/login-action@v3
+              if: env.DOCKERHUB_USERNAME != ''
+              with:
+                  username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  password: ${{ secrets.DOCKERHUB_TOKEN }}
+
             - uses: docker/setup-buildx-action@v3
               with:
-                  # Docker Hub limits anonymous pulls per IP, which the lab runners share.
-                  buildkitd-config-inline: |
-                      [registry."docker.io"]
-                        mirrors = ["mirror.gcr.io"]
+                  driver-opts: image=${{ env.MIRROR }}/buildkit:buildx-stable-1
 
             - uses: docker/login-action@v3
               with:
@@ -62,6 +71,10 @@ jobs:
                   context: .
                   platforms: linux/amd64
                   push: true
+                  build-args: |
+                      NODE_IMAGE=${{ env.MIRROR }}/node:24-bookworm-slim
+                      GO_IMAGE=${{ env.MIRROR }}/golang:1.27-bookworm
+                      RUNTIME_IMAGE=${{ env.MIRROR }}/debian:bookworm-slim
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
                   cache-from: type=gha

@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-bookworm-slim AS assets
+# Base images. CI points these at a GHCR copy so builds avoid Docker Hub's pull limits.
+ARG NODE_IMAGE=node:24-bookworm-slim
+ARG GO_IMAGE=golang:1.27-bookworm
+ARG RUNTIME_IMAGE=debian:bookworm-slim
+
+FROM ${NODE_IMAGE} AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -8,7 +13,7 @@ COPY . .
 RUN npm run build
 
 # One static binary with every migration, seeder, and view compiled in.
-FROM golang:1.27-bookworm AS server
+FROM ${GO_IMAGE} AS server
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -17,7 +22,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/local/bin/rackhand .
 
-FROM debian:bookworm-slim
+FROM ${RUNTIME_IMAGE}
 WORKDIR /app
 COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=server /usr/local/bin/rackhand /usr/local/bin/rackhand
